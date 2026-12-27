@@ -16,7 +16,6 @@ export const en: Catalog = {
   rentalFreeTodayBadge: 'FREE today',
   rentalFreeTodayAction: 'Make this table free today',
   rentalFreeTodayCancel: "Cancel today's free play",
-  rentalFreeTodayRandom: 'Random free table',
   rentalFreeTodayPicked: 'Table {number} is free today. Its first session is recorded as free.',
   rentalFreeTodayCleared: 'Table {number} is paid again.',
   rentalFreeTodayPublic: 'This table is free today, the first session costs nothing. Send a start request and the cashier will switch it on.',

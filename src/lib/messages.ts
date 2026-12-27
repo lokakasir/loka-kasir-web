@@ -32,7 +32,6 @@ export const id = {
   rentalFreeTodayBadge: 'GRATIS hari ini',
   rentalFreeTodayAction: 'Gratiskan meja ini hari ini',
   rentalFreeTodayCancel: 'Batalkan gratis hari ini',
-  rentalFreeTodayRandom: 'Acak meja gratis',
   rentalFreeTodayPicked: 'Meja {number} gratis hari ini. Sesi pertamanya tercatat gratis.',
   rentalFreeTodayCleared: 'Meja {number} kembali berbayar.',
   rentalFreeTodayPublic: 'Meja ini gratis hari ini, sesi pertama tanpa bayar. Kirim permintaan mulai, kasir akan menyalakannya.',

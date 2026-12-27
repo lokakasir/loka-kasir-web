@@ -67,9 +67,6 @@ export const saveRentalPromos = (id: string, config: RentalPromoConfig) => api.p
 /** Meja gratis hari ini (sesi pertama) — pemilik/admin. */
 export const setTableFreeToday = (id: string, free: boolean) =>
   api.put<ApiResponse<Table>>(`/table/${id}/free-today`, { free })
-/** Pilih acak satu meja rental kosong di outlet dan gratiskan hari ini. */
-export const randomFreeTableToday = (outletId: string) =>
-  api.post<ApiResponse<Table>>(`/table/outlet/${outletId}/random-free-today`)
 
 /** QR "Unit Kosong" outlet rental: satu link per outlet, dibuat saat pertama diminta. */
 export interface RentalBoardLink {
