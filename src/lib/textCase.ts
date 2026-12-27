@@ -34,6 +34,11 @@ function humanTextField(key: string) {
   return textFields.has(key) || key.endsWith('_name')
 }
 
+/** Simbol satuan ("mL", "g", "kg") punya huruf baku; "Ml" dan "G" keliru. */
+function isUnitSymbol(key: string, value: string) {
+  return key === 'unit_name' && (value.length <= 3 || value !== value.toLowerCase())
+}
+
 function mapText(value: string, convert: (text: string) => string) {
   return value.split(protectedText).map((part, index) => index % 2 ? part : convert(part)).join('')
 }
@@ -51,6 +56,7 @@ export function normalizeTextData<T>(data: T, mode: 'storage' | 'display'): T {
   const visit = (value: unknown, key = ''): unknown => {
     if (typeof value === 'string') {
       if (mode === 'storage' && lowerOnlyFields.has(key)) return value.toLowerCase()
+      if (mode === 'display' && isUnitSymbol(key, value)) return value
       return humanTextField(key) ? (mode === 'storage' ? storedText(value) : displayedText(value)) : value
     }
     if (Array.isArray(value)) return value.map(item => visit(item, key))

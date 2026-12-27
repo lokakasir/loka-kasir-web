@@ -75,3 +75,10 @@ describe('nama bank tetap singkatan', () => {
     expect(normalizeTextData(source, 'display')).toEqual(source)
   })
 })
+
+describe('simbol satuan', () => {
+  it('mL dan g tetap, nama satuan panjang dibesarkan awalnya', () => {
+    const rows = [{ unit_name: 'mL' }, { unit_name: 'g' }, { unit_name: 'gelas' }]
+    expect(normalizeTextData(rows, 'display')).toEqual([{ unit_name: 'mL' }, { unit_name: 'g' }, { unit_name: 'Gelas' }])
+  })
+})

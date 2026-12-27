@@ -10,7 +10,7 @@ describe('roleLabel', () => {
     // `name` dari server tetap "Kasir" — bahasa Indonesia, karena ia isi
     // database hasil seeder. Yang dibaca harus kodenya.
     expect(roleLabel({ code: 'KASIR', name: 'Kasir' })).toBe('Cashier')
-    expect(roleLabel({ code: 'WAITERS', name: 'Waiters' })).toBe('Waiter')
+    expect(roleLabel({ code: 'WAITERS', name: 'Waiters' })).toBe('Waiter / CS')
     expect(roleLabel({ code: 'OWNER', name: 'Owner' })).toBe('Owner')
   })
 

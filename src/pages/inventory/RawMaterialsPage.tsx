@@ -1,6 +1,6 @@
 import { useState, useMemo, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Download as ArrowDownToLine, Sliders as SlidersHorizontal, Box as Package, AlertTriangle, TrendingUp, Upload, Flame } from '@/components/icons/loka'
+import { Plus, Download as ArrowDownToLine, Sliders as SlidersHorizontal, Box as Package, AlertTriangle, TrendingUp, Upload, Flame, BookOpen, Production as Factory } from '@/components/icons/loka'
 import { EditButton, DeleteButton } from '@/components/ui/RowActions'
 import toast from 'react-hot-toast'
 import Header from '@/components/layout/Header'
@@ -10,6 +10,8 @@ import Pagination from '@/components/ui/Pagination'
 import Badge from '@/components/ui/Badge'
 import StatCard from '@/components/ui/StatCard'
 import RawMaterialImportModal from '@/components/raw-materials/RawMaterialImportModal'
+import RawMaterialRecipeModal from '@/components/raw-materials/RawMaterialRecipeModal'
+import ProductionFormModal from '@/components/production/ProductionFormModal'
 import LowStockAlert from '@/components/inventory/LowStockAlert'
 import {
   getRawMaterials,
@@ -159,6 +161,8 @@ export default function RawMaterialsPage() {
   const [stockInModal, setStockInModal] = useState<{ open: boolean; item?: RawMaterial }>({ open: false })
   const [adjustModal, setAdjustModal] = useState<{ open: boolean; item?: RawMaterial }>({ open: false })
   const [wasteModal, setWasteModal] = useState<{ open: boolean; item?: RawMaterial }>({ open: false })
+  const [recipeItem, setRecipeItem] = useState<RawMaterial | null>(null)
+  const [produceId, setProduceId] = useState<string | null>(null)
   const [wasteQty, setWasteQty] = useState('')
   const [wasteNotes, setWasteNotes] = useState('')
   const [newQty, setNewQty] = useState('')
@@ -381,7 +385,12 @@ export default function RawMaterialsPage() {
                 )}
                 {items.map(item => (
                   <tr key={item.id} className="hover:bg-muted transition-colors">
-                    <td data-label={t('labelName')} className="px-4 py-3 font-medium text-foreground">{item.name}</td>
+                    <td data-label={t('labelName')} className="px-4 py-3 font-medium text-foreground">
+                      <div className="min-w-0">
+                        <p className="break-words">{item.name}</p>
+                        {item.has_recipe && <p className="text-xs font-normal text-muted-foreground">{t('rmHomemade')}</p>}
+                      </div>
+                    </td>
                     <td data-label={t('labelSku')} className="px-4 py-3 text-muted-foreground font-mono text-xs">{item.sku ?? '—'}</td>
                     <td data-label={t('labelUnit')} className="px-4 py-3 text-muted-foreground">{item.unit?.alias ?? item.unit?.name ?? '—'}</td>
                     <td data-label={t('labelStock')} className="px-4 py-3 text-right font-mono text-foreground">
@@ -406,6 +415,24 @@ export default function RawMaterialsPage() {
                     </td>
                     <td data-label={t('labelActions')} className="px-4 py-3">
                       <div className="flex items-center justify-center gap-1">
+                        {item.has_recipe && (
+                          <button
+                            title={t('pdnCreate')}
+                            aria-label={t('pdnCreate')}
+                            onClick={() => setProduceId(item.id)}
+                            className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-500/10 text-blue-700 dark:text-blue-400"
+                          >
+                            <Factory size={14} />
+                          </button>
+                        )}
+                        <button
+                          title={t('rmRecipe')}
+                          aria-label={t('rmRecipe')}
+                          onClick={() => setRecipeItem(item)}
+                          className="p-1.5 rounded hover:bg-muted text-foreground"
+                        >
+                          <BookOpen size={14} />
+                        </button>
                         <button
                           title={t('rmStockIn')}
                           aria-label={t('rmStockIn')}
@@ -443,6 +470,15 @@ export default function RawMaterialsPage() {
 
         <Pagination page={page} total={total} limit={20} onChange={setPage} />
       </div>
+
+      {recipeItem && (
+        <RawMaterialRecipeModal
+          material={recipeItem}
+          onClose={() => setRecipeItem(null)}
+          onProduce={() => { setProduceId(recipeItem.id); setRecipeItem(null) }}
+        />
+      )}
+      <ProductionFormModal open={!!produceId} initialRawMaterialId={produceId ?? undefined} onClose={() => setProduceId(null)} />
 
       {/* CSV Import Modal */}
       {showImportModal && (
@@ -488,6 +524,7 @@ export default function RawMaterialsPage() {
               placeholder={`${t('labelUnit')} —`} label={t('labelUnit')} className="w-full" />
             <p className="text-xs text-muted-foreground mt-1">{t('rmUnitHint')}</p>
           </div>
+          {!formModal.item && <p className="rounded-xl bg-muted px-4 py-3 text-xs text-muted-foreground">{t('rmHomemadeHint')}</p>}
           <div>
             <label htmlFor={`${fieldId}-4`} className="block text-sm font-medium text-foreground mb-1">{t('rmMinStock')}</label>
             <NumericInput id={`${fieldId}-4`}

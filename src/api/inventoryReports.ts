@@ -137,6 +137,53 @@ export interface StockCardParams {
 export const getStockCard = (params: StockCardParams) =>
   api.get<ApiResponse<StockCardReport>>('/inventory-report/stock-card', { params })
 
+/** Satu baris Kartu Stok semua barang. Produk timbangan dalam gram. */
+export interface StockSummaryItem {
+  kind: 'product' | 'variant' | 'raw_material'
+  product_id: string | null
+  variant_id: string | null
+  raw_material_id: string | null
+  name: string
+  variant_name: string
+  sku: string
+  category_name: string
+  unit: string
+  is_weight_based: boolean
+  weight_unit: string
+  opening_qty: number
+  in_qty: number
+  /** Terjual (produk) atau terpakai dan terbuang (bahan baku). */
+  used_qty: number
+  /** Bersih antar outlet: plus = diterima, minus = dikirim. */
+  transfer_qty: number
+  adjustment_qty: number
+  closing_qty: number
+}
+
+export interface StockSummaryReport {
+  from: string
+  to: string
+  outlet_id: string | null
+  items: StockSummaryItem[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface StockSummaryParams {
+  kind: 'product' | 'raw_material'
+  outlet_id?: string
+  category_id?: string
+  search?: string
+  start_date: string
+  end_date: string
+  page?: number
+  limit?: number
+}
+
+export const getStockSummary = (params: StockSummaryParams) =>
+  api.get<ApiResponse<StockSummaryReport>>('/inventory-report/stock-summary', { params })
+
 /** Halaman terbesar yang diterima server — dipakai saat ekspor CSV. */
 export const STOCK_CARD_EXPORT_LIMIT = 1000
 

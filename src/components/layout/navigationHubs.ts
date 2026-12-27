@@ -17,7 +17,7 @@ export interface NavigationHub {
 export const NAV_HUBS: NavigationHub[] = [
   { labelKey: 'navProductHub', sidebarMenuLabel: 'navProductsMenu', sections: [
     { labelKey: 'navCatalogGroup', paths: ['/products', '/products/bundles', '/catalog/attributes', '/discounts', '/pricing/insights', '/products/base-prices'] },
-    { labelKey: 'navStockHub', paths: ['/inventory/current-stock', '/inventory/transfers', '/inventory/stock-opname', '/inventory/movements', '/inventory/raw-materials', '/inventory/production'] },
+    { labelKey: 'navStockHub', paths: ['/inventory/current-stock', '/reports/stock-card', '/inventory/transfers', '/inventory/stock-opname', '/inventory/movements', '/inventory/raw-materials', '/inventory/production'] },
     { labelKey: 'navPurchasingHub', paths: ['/inventory/suppliers', '/inventory/purchase-orders', '/inventory/consignment'] },
   ] },
   // Laporan dikelompokkan seperti hub Laporan di aplikasi: jualan & laba,
@@ -26,7 +26,7 @@ export const NAV_HUBS: NavigationHub[] = [
   // menentukan halaman yang dibuka dari sidebar (lihat groupSidebarItems).
   { labelKey: 'navReportsHub', sidebarMenuLabel: 'navReportsMenu', sections: [
     { labelKey: 'navReportsGroupSales', paths: ['/reports', '/reports/sales-summary', '/reports/receipt-profit', '/reports/profitability', '/reports/price-lab'] },
-    { labelKey: 'navReportsGroupStock', paths: ['/reports/purchases', '/reports/supplier-payables', '/reports/inventory-valuation', '/reports/stock-card', '/reports/production', '/reports/shrinkage'] },
+    { labelKey: 'navReportsGroupStock', paths: ['/reports/purchases', '/reports/supplier-payables', '/reports/inventory-valuation', '/reports/production', '/reports/shrinkage'] },
     { labelKey: 'navReportsGroupMoney', paths: ['/reports/financial', '/finance/accounts', '/reports/receivable-aging', '/reports/deposits', '/reports/cash-discrepancy', '/reports/leak-radar', '/reports/tax'] },
     { labelKey: 'navReportsGroupAccounting', paths: ['/accounting/profit-loss', '/accounting/balance-sheet', '/accounting/trial-balance', '/accounting/ledger', '/accounting/journal', '/accounting/accounts', '/accounting/mappings'] },
     { labelKey: 'navReportsGroupPeople', paths: ['/reports/store-card', '/reports/cashier-card', '/reports/staff-commission', '/reports/winback'] },

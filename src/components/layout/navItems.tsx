@@ -697,8 +697,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   // Grup 'inventory', bukan 'reports': peran Gudang memegang inventory.view,
   // dan item pertama yang lolos menentukan halaman pendaratannya (lib/landing)
-  // — Gudang harus mendarat di Produk, bukan di laporan. Di sidebar ia tetap
-  // tampil di hub Laporan lewat navigationHubs.
+  // — Gudang harus mendarat di Produk, bukan di laporan. Di sidebar ia tampil
+  // di hub Stok, karena di sanalah orang mencarinya.
   {
     group: 'inventory',
     labelKey: 'navStockCard',

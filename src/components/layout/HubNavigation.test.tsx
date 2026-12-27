@@ -52,12 +52,12 @@ function clickLabel(label: string, selector: 'button' | 'a') {
 }
 
 it('opens the section for a deep-linked report and lets users expand another without leaving the page', () => {
-  render('/reports/stock-card')
-  expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('Kartu stok')
+  render('/reports/shrinkage')
+  expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('Penyusutan stok')
   expect(host.textContent).not.toContain('Keuntungan per produk')
   clickLabel('Penjualan & laba', 'button')
-  expect(host.querySelector('output')?.textContent).toBe('/reports/stock-card')
-  expect(host.textContent).not.toContain('Kartu stok')
+  expect(host.querySelector('output')?.textContent).toBe('/reports/shrinkage')
+  expect(host.textContent).not.toContain('Penyusutan stok')
   clickLabel('Keuntungan per produk', 'a')
   expect(host.querySelector('output')?.textContent).toBe('/reports/profitability')
   expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('Keuntungan per produk')

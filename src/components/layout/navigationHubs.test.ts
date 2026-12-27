@@ -19,7 +19,9 @@ describe('combined navigation', () => {
     expect(hubPaths(hub)).toContain('/catalog/attributes')
     const parent = groupSidebarItems(NAV_ITEMS, true, false).find(item => item.labelKey === 'navProductHub')!
     expect(parent.activePaths).toContain('/inventory/purchase-orders')
-    expect(hub.sections.map(section => sectionItems(section, NAV_ITEMS).length)).toEqual([6, 6, 3])
+    expect(hub.sections.map(section => sectionItems(section, NAV_ITEMS).length)).toEqual([6, 7, 3])
+    // Kartu stok dicari di menu Stok, bukan di Laporan.
+    expect(findNavigationHub('/reports/stock-card')?.labelKey).toBe('navProductHub')
   })
 
   it('chooses an accessible report for users without financial permission', () => {

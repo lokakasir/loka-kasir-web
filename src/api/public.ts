@@ -522,6 +522,28 @@ export interface PublicBookingInfo {
   timezone: string
   courts: PublicBookingCourt[]
   busy: { court_id: string; starts_at: string; ends_at: string }[]
+  /**
+   * Booking cuci mobil: yang dipilih paketnya, bukan lapangan dan durasinya.
+   * Server lama tidak mengirimnya.
+   */
+  service_booking?: boolean
+  services?: PublicBookingService[]
+  fields?: PublicBookingField[]
+}
+
+export interface PublicBookingService {
+  product_id: string
+  product_variant_id?: string | null
+  name: string
+  price: number
+}
+
+/** Isian mobil pada booking cuci (plat nomor, jenis mobil). */
+export interface PublicBookingField {
+  key: string
+  label: string
+  hint: string
+  required: boolean
 }
 
 export interface PublicBookingInput {
@@ -532,6 +554,8 @@ export interface PublicBookingInput {
   customer_name: string
   customer_phone: string
   note?: string
+  services?: { product_id: string; product_variant_id?: string | null }[]
+  field_values?: { field_key: string; value: string }[]
 }
 
 export interface PublicBookingResult {
@@ -563,6 +587,8 @@ export interface PublicManagedBooking {
   deposit_amount: number
   status: string
   customer_reschedules: number
+  /** Paket cuci yang dipesan; kosong untuk sewa lapangan. */
+  services?: string[]
 }
 
 export interface PublicBookingManage {
@@ -584,6 +610,7 @@ export interface PublicBookingManage {
   cancel_block?: string
   cancel_block_code?: string
   cancel_block_params?: Record<string, string | number>
+  service_booking?: boolean
   reschedule_min_hours: number
   reschedule_left: number
   /** Jadwal hari [date] — hanya terisi bila can_reschedule. */

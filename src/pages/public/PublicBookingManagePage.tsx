@@ -11,6 +11,7 @@ import {
   type PublicManagedBooking,
 } from '@/api/public'
 import { formatCurrency } from '@/lib/utils'
+import { displayedText as titleCase } from '@/lib/textCase'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
 import {
@@ -166,7 +167,10 @@ export default function PublicBookingManagePage() {
             </span>
           </div>
           <p className="text-base font-semibold text-gray-900">{booking.customer_name}</p>
-          <p className="text-sm font-semibold text-gray-800">{t('pbSummary', { court: booking.court_name, time })}</p>
+          <p className="text-sm font-semibold text-gray-800">{info.service_booking ? time : t('pbSummary', { court: booking.court_name, time })}</p>
+          {!!booking.services?.length && (
+            <p className="text-sm text-gray-700">{booking.services.map((s) => titleCase(s)).join(', ')}</p>
+          )}
           {booking.total_price > 0 && (
             <p className="text-sm text-gray-600">
               {t('pbEstimate')}: <b>{formatCurrency(booking.total_price)}</b>
@@ -221,7 +225,7 @@ export default function PublicBookingManagePage() {
             </div>
             {info.courts.length > 1 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-500">{t('pbPickCourt')}</p>
+                <p className="text-xs font-semibold text-gray-500">{t(info.service_booking ? 'wbPickLane' : 'pbPickCourt')}</p>
                 <div className="flex flex-wrap gap-2">
                   {info.courts.map((c) => (
                     <button key={c.id} type="button" className={chip(c.id === court?.id)}

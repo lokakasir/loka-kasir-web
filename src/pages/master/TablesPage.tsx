@@ -22,6 +22,7 @@ import type { Table, Outlet } from '@/types'
 import { getErrorMessage } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
+import { hasServiceQueue } from '@/lib/serviceQueue'
 
 // Fungsi, bukan konstanta: labelnya memanggil t(), dan konstanta modul
 // dievaluasi sekali saat berkas dimuat — bahasanya akan terkunci.
@@ -83,6 +84,7 @@ export default function TablesPage() {
   })
   const [tableKind, setTableKind] = useState<'DINE' | 'RENTAL'>('DINE')
   const [rentalProductIds, setRentalProductIds] = useState<string[]>([])
+  const asksTableKind = tableKind === 'RENTAL' || !hasServiceQueue(user?.business?.business_vertical?.code)
 
   // Produk bertimer untuk meja rental. Daftar produk tidak punya saringan
   // mode timer, jadi disaring di sini; jumlah produk bertimer selalu sedikit.
@@ -400,7 +402,7 @@ export default function TablesPage() {
               className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          <div>
+          {asksTableKind && <div>
             <p id={`${fieldId}-jenis`} className="block text-xs font-medium text-foreground mb-1">{t('tableKindLabel')}</p>
             <div role="group" aria-labelledby={`${fieldId}-jenis`} className="grid grid-cols-2 gap-1 p-1 bg-muted rounded-xl">
               {(['DINE', 'RENTAL'] as const).map((kind) => (
@@ -415,7 +417,7 @@ export default function TablesPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           {tableKind === 'RENTAL' && (
             <div>
               <p id={`${fieldId}-sewa`} className="block text-xs font-medium text-foreground mb-1">{t('tableRentalChoices')} <span className="text-red-500 dark:text-red-400">*</span></p>

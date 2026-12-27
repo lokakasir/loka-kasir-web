@@ -30,6 +30,7 @@ const CODE_TEXT: Record<string, MessageKey> = {
   PRICE_BELOW_DEPOSIT: 'errPriceBelowDeposit',
   SLOT_TAKEN: 'errSlotTaken',
   INVALID_PHONE: 'errInvalidPhone',
+  SERVICE_REQUIRED: 'errServiceRequired',
   CANCEL_CLOSED: 'errCancelClosed',
   CANCEL_HAS_PAYMENT: 'errCancelHasPayment',
   CANCEL_TOO_LATE: 'errCancelTooLate',

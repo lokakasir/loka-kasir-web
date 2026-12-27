@@ -15,6 +15,7 @@ import { t } from '@/lib/i18n'
 import { addDays, contactUrl, dayGrid, durationText, formatRange, hhmm, slotOptions, todayIn, wallToIso, zoneOffset } from './publicBookingTime'
 import { DayScheduleGrid, SlotPicker, StepCard } from './BookingParts'
 import { publicErrorText } from './publicErrors'
+import { WashBookingForm } from './WashBookingForm'
 
 /** Pilihan durasi: kelipatan slot, sampai 4 jam. */
 const durationsFor = (court: PublicBookingCourt) => {
@@ -100,9 +101,10 @@ export default function PublicBookingPage() {
     )
   }
 
+  const wash = info.service_booking === true
   const header = (
     <PublicHeader name={info.store_name} subtitle={info.outlet_name} motif={Loka.CalendarCheck}
-      actions={<HeaderChip icon={Loka.CalendarCheck}>{t('pbTitle')}</HeaderChip>} />
+      actions={<HeaderChip icon={Loka.CalendarCheck}>{t(wash ? 'wbTitle' : 'pbTitle')}</HeaderChip>} />
   )
 
   // Jalur pelanggan ke toko: tanpa ini, pemesan yang ingin bertanya atau
@@ -127,11 +129,11 @@ export default function PublicBookingPage() {
           <div className="bg-white rounded-2xl shadow-sm ring-1 ring-gray-200/70 p-5 text-center space-y-2">
             <Loka.CheckCircle size={40} className="mx-auto text-emerald-500" />
             <h2 className="text-lg font-semibold text-gray-900">{t('pbSuccessTitle')}</h2>
-            <p className="text-sm font-semibold text-gray-800">{t('pbSummary', { court: done.court_name, time })}</p>
+            <p className="text-sm font-semibold text-gray-800">{wash ? time : t('pbSummary', { court: done.court_name, time })}</p>
             {done.total_price > 0 && (
               <p className="text-sm text-gray-600">{t('pbEstimate')}: <b>{formatCurrency(done.total_price)}</b></p>
             )}
-            <p className="text-sm text-gray-600">{t('pbSuccessBody', { number: done.booking_number })}</p>
+            <p className="text-sm text-gray-600">{t(wash ? 'wbSuccessBody' : 'pbSuccessBody', { number: done.booking_number })}</p>
             {done.manage_url && (
               <div className="pt-1 space-y-1">
                 <a
@@ -153,6 +155,17 @@ export default function PublicBookingPage() {
             </button>
           </div>
         </div>
+      </div>
+    )
+  }
+
+  if (wash) {
+    return (
+      <div className="min-h-screen bg-gray-50 pb-10">
+        {header}
+        <WashBookingForm token={token} info={info} date={selectedDate} fetching={query.isFetching}
+          onDate={setDate} onBooked={setDone} onRefresh={() => void query.refetch()} contact={contact} />
+        <PoweredByLoka />
       </div>
     )
   }

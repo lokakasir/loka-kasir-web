@@ -1285,6 +1285,9 @@ export interface RawMaterial {
   min_stock: number
   is_low_stock: boolean
   is_active: boolean
+  /** Punya resep sendiri: stoknya ditambah lewat Produksi. */
+  has_recipe?: boolean
+  recipe_yield?: number | null
   unit: UnitSummary | null
   created_at: string
   updated_at: string

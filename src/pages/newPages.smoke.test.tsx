@@ -52,7 +52,8 @@ vi.mock('@/lib/axios', () => {
       return { status: true, data: { from: '2026-10-01', to: '2026-10-31', summary, orders: [order, voided], pagination: { page: 1, limit: 20, total: 2 } } }
     }
     if (url.startsWith('/production/products')) return { status: true, data: [
-      { id: 'p1', name: 'Roti Tawar', sku: null, stock_mode: 'produced', has_variant: false, is_weight_based: false, component_count: 2, unit_name: 'pcs', variants: [] },
+      { id: 'rm9', kind: 'raw_material', name: 'Espresso', sku: null, stock_mode: 'produced', has_variant: false, is_weight_based: false, component_count: 1, recipe_yield: 20, unit_name: 'mL', variants: [] },
+      { id: 'p1', kind: 'product', name: 'Roti Tawar', sku: null, stock_mode: 'produced', has_variant: false, is_weight_based: false, component_count: 2, unit_name: 'pcs', variants: [] },
     ] }
     if (url.startsWith('/production/preview')) return { status: true, data: {
       product_id: 'p1', variant_id: null, product_name: 'Roti Tawar', variant_name: null, unit_name: 'pcs', stock_mode: 'produced', has_recipe: true,
@@ -133,6 +134,16 @@ vi.mock('@/lib/axios', () => {
       ],
       raw_materials: [{ id: 'r1', name: 'Gula Pasir', sku: 'G1', unit: 'kg', quantity: 2.5, unit_cost: 15000, value: 37500, missing_cost: false, negative_stock: false }],
     } }
+    if (url.startsWith('/inventory-report/stock-summary')) return { status: true, data: {
+      from: '2026-10-01T00:00:00+07:00', to: '2026-10-31T00:00:00+07:00', outlet_id: null, page: 1, limit: 50, total: 2,
+      items: [
+        { kind: 'product', product_id: 'p1', variant_id: null, raw_material_id: null, name: 'Teh Botol', variant_name: '', sku: 'TB1', category_name: 'Minuman', unit: 'pcs',
+          is_weight_based: false, weight_unit: 'kg', opening_qty: 30, in_qty: 3, used_qty: 9, transfer_qty: 0, adjustment_qty: -1, closing_qty: 23 },
+        { kind: 'product', product_id: 'p2', variant_id: null, raw_material_id: null, name: 'Beras', variant_name: '', sku: '', category_name: '', unit: '',
+          is_weight_based: true, weight_unit: 'kg', opening_qty: 5000, in_qty: 0, used_qty: 2500, transfer_qty: 0, adjustment_qty: 0, closing_qty: 2500 },
+      ] } }
+    if (/^\/raw-material\/[^/]+\/recipe/.test(url)) return { status: true, data: { raw_material_id: 'rm9', name: 'Espresso', unit_name: 'mL', yield: 20, total_cost: 3600, unit_cost: 180,
+      items: [{ raw_material_id: 'rm1', name: 'Bubuk Kopi', unit_name: 'g', quantity: 18, avg_cost: 200 }] } }
     if (url.startsWith('/inventory-report/stock-card')) return { status: true, data: {
       kind: 'product', product_id: 'p1', variant_id: null, raw_material_id: null, name: 'Teh Botol', variant_name: '', sku: 'TB1', unit: '',
       is_weight_based: false, weight_unit: 'kg', outlet_id: null, from: '2026-10-01T00:00:00+07:00', to: '2026-10-31T00:00:00+07:00',
@@ -343,6 +354,7 @@ import SupplierPayablesPage from './reports/SupplierPayablesPage'
 import ProductionPage from './inventory/ProductionPage'
 import ProductionReportPage from './reports/ProductionReportPage'
 import ProductionFormModal from '@/components/production/ProductionFormModal'
+import RawMaterialRecipeModal from '@/components/raw-materials/RawMaterialRecipeModal'
 import POPaymentSection from '@/components/purchasing/POPaymentSection'
 import ChartOfAccountsPage from './accounting/ChartOfAccountsPage'
 import AccountMappingPage from './accounting/AccountMappingPage'
@@ -480,9 +492,37 @@ describe('smoke halaman baru', () => {
     expect(text).toContain(t('ivrMissingCostWarn', { count: 1 }))
     expect(text).toContain(t('ivrBadgeConsignment'))
   })
-  it('StockCardPage tanpa barang menampilkan ajakan memilih', async () => {
+  it('StockCardPage langsung menampilkan semua barang, klik membuka rincian, lalu kembali', async () => {
     await render(<StockCardPage />)
-    expect(document.body.textContent ?? '').toContain(t('ivrCardEmptyPickTitle'))
+    let text = document.body.textContent ?? ''
+    for (const label of ['ivrSumOpening', 'ivrTypeSale', 'ivrTypeAdjustment', 'ivrSumClosing'] as const) expect(text).toContain(t(label))
+    expect(text).toContain('Teh Botol')
+    // Timbangan tampil dalam kg, bukan gram; kolom pindah outlet hanya bila ada isinya.
+    expect(text).toContain(formatStockQuantity(2500, true, null, 'kg'))
+    expect(text).not.toContain(t('ivrSumTransfer'))
+    const row = Array.from(document.querySelectorAll('tbody tr')).find(r => r.textContent?.includes('Teh Botol'))
+    await act(async () => { row?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+    text = document.body.textContent ?? ''
+    expect(text).toContain('INV-001')
+    const back = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes(t('ivrSumBack')))
+    await act(async () => { back?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(document.body.textContent ?? '').toContain('Beras')
+  })
+  it('RawMaterialRecipeModal: takaran sekali bikin dan modal per satuan', async () => {
+    await render(<RawMaterialRecipeModal material={{ id: 'rm9', name: 'Espresso' } as never} onClose={() => {}} onProduce={() => {}} />)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('Bubuk Kopi')
+    expect(text).toContain(t('rmRecipeCost', { total: formatCurrency(3600), unit: 'mL', cost: formatCurrency(180) }))
+    expect((document.querySelector('input[id$="-yield"]') as HTMLInputElement).value).toBe('20')
+  })
+  it('ProductionFormModal: bahan setengah jadi memakai hasil sekali bikin', async () => {
+    useOutletStore.setState({ selected: { id: 'o1', name: 'Pusat' } as never })
+    await render(<ProductionFormModal open initialRawMaterialId="rm9" onClose={() => {}} />)
+    await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+    const qty = Array.from(document.querySelectorAll('input')).find(i => i.id.endsWith('-3')) as HTMLInputElement
+    expect(qty.value).toBe('20')
+    expect(document.body.textContent ?? '').toContain('Espresso')
   })
   it('StockCardPage dari tautan barang: saldo dan jenis mutasi', async () => {
     await render(<StockCardPage />, '/reports/stock-card?product_id=p1&name=Teh%20Botol')

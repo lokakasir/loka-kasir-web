@@ -7,7 +7,7 @@ import Form from '@/components/ui/Form'
  */
 import { useState, useRef, useEffect, useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AddPhoto as ImagePlus, X, Refresh as RefreshCw, Plus, ChevronDown, ChevronUp, Layers } from '@/components/icons/loka'
+import { AlertTriangle, AddPhoto as ImagePlus, X, Refresh as RefreshCw, Plus, ChevronDown, ChevronUp, Layers } from '@/components/icons/loka'
 import toast from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import Switch from '@/components/ui/Switch'
@@ -37,6 +37,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { t } from '@/lib/i18n'
 import { getSuppliers } from '@/api/suppliers'
 import { getOutletStockOne } from '@/api/stock'
+import { getProductBOM } from '@/api/productIngredients'
 import { useOutletStore } from '@/store/outletStore'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -318,6 +319,15 @@ export default function ProductFormModal({
   const [sku, setSku] = useState(() => generateRandomSKU())
   const [barcodes, setBarcodes] = useState<string[]>([])
   const [trackStock, setTrackStock] = useState(false)
+  const menuStockCounted = hasVariant ? variantRows.some(r => r.track_stock) : trackStock
+  // Kunci yang sama dengan BOMSection, jadi tidak menambah permintaan.
+  const { data: hasRecipe = false } = useQuery({
+    queryKey: ['product-bom', editProduct?.id],
+    queryFn: () => getProductBOM(editProduct!.id),
+    enabled: !!editProduct && tab === 4,
+    refetchOnWindowFocus: false,
+    select: res => res.data.data.ingredients.length > 0,
+  })
   const [globalInitialStock, setGlobalInitialStock] = useState('')
   const [globalMinStock, setGlobalMinStock] = useState('')
   const [perOutletStock, setPerOutletStock] = useState(false)
@@ -890,7 +900,7 @@ export default function ProductFormModal({
                 <legend className="text-sm font-semibold">{t('productQueueKind')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {([true, false] as const).map(v => (
-                    <button key={String(v)} type="button" aria-pressed={isQueueService === v} onClick={() => setIsQueueService(v)}
+                    <button key={String(v)} type="button" aria-pressed={isQueueService === v} onClick={() => { if (isQueueService !== v && !editProduct) setIsCookable(!v); setIsQueueService(v) }}
                       className={`rounded-full border px-4 py-2 text-sm font-semibold ${isQueueService === v ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
                       {t(v ? 'productQueueWash' : 'productQueueCafe')}
                     </button>
@@ -1420,10 +1430,26 @@ export default function ProductFormModal({
             {!isWeightBased && (
               <Toggle
                 checked={stockProduced}
-                onChange={(v) => { setStockProduced(v); if (v && !hasVariant) setTrackStock(true) }}
+                onChange={(v) => {
+                  // Tanpa produksi, stok menu tidak pernah bertambah; kalau tetap
+                  // dihitung, menunya tampil habis padahal bahannya ada.
+                  setStockProduced(v)
+                  if (hasVariant) setVariantRows(prev => prev.map(r => ({ ...r, track_stock: v })))
+                  else setTrackStock(v)
+                }}
                 label={t('pdnStockModeTitle')}
                 hint={stockProduced ? t('pdnStockModeOnHint') : t('pdnStockModeOffHint')}
               />
+            )}
+            {!isWeightBased && !stockProduced && menuStockCounted && hasRecipe && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+                <AlertTriangle size={16} className="shrink-0" />
+                <p className="min-w-0 flex-1 basis-56">{t('pdnStockCountedWarn')}</p>
+                <button type="button" className="min-h-11 rounded-xl border border-current px-3 text-sm font-semibold"
+                  onClick={() => { if (hasVariant) setVariantRows(prev => prev.map(r => ({ ...r, track_stock: false }))); else setTrackStock(false) }}>
+                  {t('pdnStockCountedFix')}
+                </button>
+              </div>
             )}
             {editProduct ? (
               <BOMSection productId={editProduct.id} />

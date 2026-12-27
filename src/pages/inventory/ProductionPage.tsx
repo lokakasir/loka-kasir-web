@@ -12,7 +12,7 @@ import Modal from '@/components/ui/Modal'
 import ReportDateRange from '@/components/reports/ReportDateRange'
 import ProductionFormModal from '@/components/production/ProductionFormModal'
 import {
-  getProductionOrder, getProductionOrders, productionDisplayName, voidProduction,
+  getProductionOrder, getProductionOrders, productionOutputLabel, voidProduction,
   type ProductionOrder,
 } from '@/api/production'
 import { defaultLedgerRange } from '@/lib/cashBook'
@@ -61,6 +61,7 @@ export default function ProductionPage() {
       qc.invalidateQueries({ queryKey: ['production-report'] })
       qc.invalidateQueries({ queryKey: ['outlet-stocks'] })
       qc.invalidateQueries({ queryKey: ['stock-movements'] })
+      qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('raw-material') })
       closeDetail()
     },
     onError: (e) => toast.error(getErrorMessage(e)),
@@ -82,7 +83,7 @@ export default function ProductionPage() {
       render: (row: ProductionOrder) => (
         <div className="min-w-0">
           <p className={`text-sm font-medium text-foreground ${row.status === 'voided' ? 'line-through' : ''}`}>
-            {formatQuantity(row.qty_output)} × {productionDisplayName(row)}
+            {productionOutputLabel(row)}
           </p>
           <p className="text-xs text-muted-foreground">
             {[row.outlet_name, t('pdnComponentCount', { count: row.item_count }), row.created_by_name].filter(Boolean).join(' · ')}
@@ -159,7 +160,7 @@ export default function ProductionPage() {
             )}
             <div className="grid grid-cols-2 gap-3 text-sm">
               {[
-                [t('pdnFieldOutput'), `${formatQuantity(detail.qty_output)} × ${productionDisplayName(detail)}`],
+                [t('pdnFieldOutput'), productionOutputLabel(detail)],
                 [t('pdnFieldDate'), formatDateTime(detail.produced_at)],
                 [t('pdnFieldOutlet'), detail.outlet_name],
                 [t('pdnFieldBy'), detail.created_by_name ?? '-'],

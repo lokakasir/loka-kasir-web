@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDownLeft, ArrowUpRight, Boxes, Flag, Info, Box as Package, Search, X } from '@/components/icons/loka'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Flag, Info, Box as Package } from '@/components/icons/loka'
 import Header from '@/components/layout/Header'
 import StatCard from '@/components/ui/StatCard'
 import Pagination from '@/components/ui/Pagination'
 import { DataTable } from '@/components/ui/Table'
 import ReportDateRange from '@/components/reports/ReportDateRange'
-import { getStockCard, STOCK_CARD_EXPORT_LIMIT, type StockCardEntry, type StockCardReport } from '@/api/inventoryReports'
-import { getProducts } from '@/api/products'
-import { getRawMaterials } from '@/api/rawMaterials'
+import StockSummaryTable, { type StockSummaryFilters } from '@/components/reports/StockSummaryTable'
+import SearchableSelect from '@/components/ui/SearchableSelect'
+import { useBusinessOutlets } from '@/hooks/useBusinessOutlets'
+import { getStockCard, STOCK_CARD_EXPORT_LIMIT, type StockCardEntry, type StockCardReport, type StockSummaryItem } from '@/api/inventoryReports'
 import { useOutletStore } from '@/store/outletStore'
 import { formatDateTime, todayISODate } from '@/lib/utils'
 import { formatQuantity, formatStockQuantity, weightUnitScale } from '@/lib/money'
@@ -71,90 +72,26 @@ function qtyNumber(card: StockCardReport, value: number): number {
   return card.kind !== 'raw_material' && card.is_weight_based ? value / weightUnitScale(card.weight_unit) : value
 }
 
-function ItemPicker({ onPick }: { onPick: (target: Target) => void }) {
-  const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(query.trim()), 300)
-    return () => clearTimeout(id)
-  }, [query])
-
-  const { data: products = [], isFetching: loadingProducts } = useQuery({
-    queryKey: ['stock-card-products', debounced],
-    queryFn: () => getProducts({ page: 1, limit: 20, search: debounced }),
-    select: (res) => (res.data.data ?? []).filter((p) => p.track_stock || (p.variants ?? []).some((v) => v.track_stock)),
-    enabled: debounced.length > 0,
-  })
-  const { data: materials = [], isFetching: loadingMaterials } = useQuery({
-    queryKey: ['stock-card-materials', debounced],
-    queryFn: () => getRawMaterials({ page: 1, limit: 10, search: debounced }),
-    select: (res) => res.data.data ?? [],
-    enabled: debounced.length > 0,
-    // Bahan baku hanya untuk paket Pro; galatnya cukup membuat daftar kosong.
-    retry: false,
-  })
-
-  const pick = (target: Target) => { setQuery(''); setDebounced(''); onPick(target) }
-  const loading = loadingProducts || loadingMaterials
-  const nothing = debounced.length > 0 && !loading && products.length === 0 && materials.length === 0
-
-  return (
-    <div className="relative w-full sm:w-96">
-      <Search size={14} className="absolute left-3 top-3 text-muted-foreground" />
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t('ivrCardSearch')}
-        aria-label={t('ivrCardSearch')}
-        className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-border bg-card text-foreground"
-      />
-      {debounced.length > 0 && (
-        <div className="absolute z-20 mt-1 w-full max-h-80 overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
-          {loading && <p className="px-3 py-2 text-xs text-muted-foreground">{t('loading')}</p>}
-          {nothing && <p className="px-3 py-2 text-xs text-muted-foreground">{t('ivrNoMatch')}</p>}
-          {products.map((p) => {
-            const variants = (p.variants ?? []).filter((v) => v.track_stock)
-            return (
-              <div key={p.id} className="border-b border-border last:border-0">
-                {(p.track_stock || variants.length === 0) && (
-                  <button type="button" onClick={() => pick({ productId: p.id, name: p.name })} className="w-full text-left px-3 py-2 hover:bg-muted">
-                    <span className="flex items-center gap-2 text-sm text-foreground"><Package size={13} className="text-muted-foreground" />{p.name}</span>
-                    {variants.length > 0 && <span className="block pl-5 text-xs text-muted-foreground">{t('ivrCardParentStock')}</span>}
-                  </button>
-                )}
-                {variants.map((v) => (
-                  <button key={v.id} type="button" onClick={() => pick({ productId: p.id, variantId: v.id, name: p.name, variantName: v.name })} className="w-full text-left px-3 py-2 pl-8 hover:bg-muted text-sm text-foreground">
-                    {p.name} — {v.name}
-                  </button>
-                ))}
-              </div>
-            )
-          })}
-          {materials.map((m) => (
-            <button key={m.id} type="button" onClick={() => pick({ rawMaterialId: m.id, name: m.name })} className="w-full text-left px-3 py-2 hover:bg-muted border-b border-border last:border-0">
-              <span className="flex items-center gap-2 text-sm text-foreground"><Boxes size={13} className="text-muted-foreground" />{m.name}</span>
-              <span className="block pl-5 text-xs text-muted-foreground">{t('ivrRawMaterials')}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function StockCardPage() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { selected: selectedOutlet } = useOutletStore()
-  // Tautan dari halaman lain boleh membawa barangnya: ?product_id=&variant_id=&raw_material_id=&name=
-  const [target, setTarget] = useState<Target | null>(() => {
+  const { outlets, isEmployee } = useBusinessOutlets()
+  // Null = ikut outlet aktif di sidebar sampai pemakai memilih sendiri di sini.
+  const [pickedOutlet, setPickedOutlet] = useState<string | null>(null)
+  const outletId = pickedOutlet ?? selectedOutlet?.id ?? ''
+  // Barang yang dibuka tinggal di URL: tombol Kembali browser menutup rinciannya,
+  // dan halaman lain bisa menautkan langsung ke satu barang.
+  const target = useMemo<Target | null>(() => {
     const name = searchParams.get('name') ?? ''
     const raw = searchParams.get('raw_material_id')
     if (raw) return { rawMaterialId: raw, name }
     const product = searchParams.get('product_id')
     if (!product) return null
     return { productId: product, variantId: searchParams.get('variant_id') ?? undefined, name, variantName: searchParams.get('variant_name') ?? undefined }
-  })
+  }, [searchParams])
   const [range, setRange] = useState(() => ({ from: monthStartISO(), to: todayISODate() }))
+  const [filters, setFilters] = useState<StockSummaryFilters>(() => ({ kind: searchParams.get('kind') === 'raw_material' ? 'raw_material' : 'product', search: '', categoryId: '', page: 1 }))
+  const changeFilters = useCallback((next: Partial<StockSummaryFilters>) => setFilters(prev => ({ ...prev, ...next })), [])
   const [page, setPage] = useState(1)
   const [exporting, setExporting] = useState(false)
 
@@ -164,7 +101,7 @@ export default function StockCardPage() {
         variant_id: target.variantId,
         raw_material_id: target.rawMaterialId,
         // Bahan baku dicatat per usaha; outlet tidak berlaku.
-        outlet_id: target.rawMaterialId ? undefined : selectedOutlet?.id,
+        outlet_id: target.rawMaterialId ? undefined : outletId || undefined,
         start_date: range.from,
         end_date: range.to,
       }
@@ -177,8 +114,15 @@ export default function StockCardPage() {
     enabled: !!params && !!range.from && !!range.to,
   })
 
-  const changeRange = (next: { from: string; to: string }) => { setRange(next); setPage(1) }
-  const changeTarget = (next: Target | null) => { setTarget(next); setPage(1) }
+  const changeRange = (next: { from: string; to: string }) => { setRange(next); setPage(1); changeFilters({ page: 1 }) }
+  const changeOutlet = (next: string) => { setPickedOutlet(next); setPage(1); changeFilters({ page: 1 }) }
+  const openItem = (it: StockSummaryItem) => {
+    setPage(1)
+    setSearchParams(Object.fromEntries(Object.entries({
+      raw_material_id: it.raw_material_id, product_id: it.raw_material_id ? null : it.product_id, variant_id: it.variant_id,
+      name: it.name, variant_name: it.variant_name,
+    }).filter(([, value]) => value)) as Record<string, string>)
+  }
 
   // Ekspor meminta SEMUA baris rentang ini, bukan hanya halaman yang tampil.
   const handleExport = async () => {
@@ -229,8 +173,8 @@ export default function StockCardPage() {
       render: (e: StockCardEntry) => (
         <div>
           <p className="text-sm text-foreground">{e.reference || '—'}</p>
-          {(e.notes || (!selectedOutlet && e.outlet_name)) && (
-            <p className="text-xs text-muted-foreground">{[e.notes, !selectedOutlet ? e.outlet_name : ''].filter(Boolean).join(' · ')}</p>
+          {(e.notes || (!outletId && e.outlet_name)) && (
+            <p className="text-xs text-muted-foreground">{[e.notes, !outletId ? e.outlet_name : ''].filter(Boolean).join(' · ')}</p>
           )}
         </div>
       ),
@@ -249,23 +193,23 @@ export default function StockCardPage() {
 
       <div className="page-content flex-1 min-h-0 min-w-0 overflow-y-auto p-4 md:p-6 space-y-6">
         <div className="flex flex-wrap items-end gap-3">
-          <ItemPicker onPick={changeTarget} />
           {target && (
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-sm text-primary">
-              {target.rawMaterialId ? <Boxes size={14} /> : <Package size={14} />}
-              {targetLabel(target)}
-              <button type="button" onClick={() => changeTarget(null)} aria-label={t('ivrCardClear')} className="hover:opacity-70"><X size={14} /></button>
-            </span>
+            <button type="button" onClick={() => { setPage(1); setSearchParams({}) }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+              <ArrowLeft size={16} /> {t('ivrSumBack')}
+            </button>
           )}
           <ReportDateRange from={range.from} to={range.to} onChange={changeRange} />
+          {outlets.length > 1 && !(target ? target.rawMaterialId : filters.kind === 'raw_material') && (
+            <div className="w-full sm:w-52">
+              <SearchableSelect value={outletId} onChange={changeOutlet} size="sm" label={t('labelOutlet')} clearable={!isEmployee}
+                options={outlets.map(o => ({ value: o.id, label: o.name }))} placeholder={t('labelAllOutlets')} />
+            </div>
+          )}
         </div>
 
         {!target ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-            <Package size={28} className="mx-auto text-muted-foreground" />
-            <p className="mt-3 text-sm font-semibold text-foreground">{t('ivrCardEmptyPickTitle')}</p>
-            <p className="mt-1 text-xs text-muted-foreground text-balance">{t('ivrCardEmptyPickBody')}</p>
-          </div>
+          <StockSummaryTable range={range} outletId={outletId} filters={filters} onFilters={changeFilters} onOpen={openItem} />
         ) : (
           <>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-4">

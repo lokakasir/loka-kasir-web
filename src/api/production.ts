@@ -1,5 +1,6 @@
 import api from '@/lib/axios'
 import type { ApiResponse } from '@/types'
+import { formatQuantity } from '@/lib/money'
 
 // Produksi / Perakitan — lihat service/production_service.go. Pro; izin
 // inventory.hpp atau inventory.edit (laporan juga reports.financial).
@@ -24,7 +25,10 @@ export interface ProductionOrder {
   number: string
   outlet_id: string
   outlet_name: string
-  product_id: string
+  /** Null = hasilnya bahan setengah jadi, lihat raw_material_id. */
+  product_id: string | null
+  raw_material_id: string | null
+  unit_name: string | null
   variant_id: string | null
   product_name: string
   variant_name: string | null
@@ -64,12 +68,16 @@ export interface ProductionOrderList {
 
 export interface ProductionProduct {
   id: string
+  /** raw_material = bahan setengah jadi yang punya resep. */
+  kind: 'product' | 'raw_material'
   name: string
   sku: string | null
   stock_mode: 'on_sale' | 'produced'
   has_variant: boolean
   is_weight_based: boolean
   component_count: number
+  /** Hasil sekali bikin; hanya bahan setengah jadi. */
+  recipe_yield: number | null
   unit_name: string | null
   variants: { id: string; name: string }[]
 }
@@ -83,7 +91,9 @@ export interface ProductionComponentInput {
 
 export interface ProductionOrderInput {
   outlet_id: string
-  product_id: string
+  /** Tepat satu dari product_id atau raw_material_id. */
+  product_id?: string
+  raw_material_id?: string
   variant_id?: string
   qty_output: number
   notes?: string
@@ -110,7 +120,8 @@ export interface ProductionPreviewComponent {
 }
 
 export interface ProductionPreview {
-  product_id: string
+  product_id: string | null
+  raw_material_id: string | null
   variant_id: string | null
   product_name: string
   variant_name: string | null
@@ -134,7 +145,9 @@ export interface ProductionReport {
   summary: ProductionSummary
   orders: ProductionOrder[]
   products: {
-    product_id: string
+    product_id: string | null
+    raw_material_id: string | null
+    unit_name: string | null
     variant_id: string | null
     product_name: string
     variant_name: string | null
@@ -159,11 +172,17 @@ export interface ProductionReport {
 export const productionDisplayName = (o: { product_name: string; variant_name: string | null }) =>
   o.variant_name ? `${o.product_name} — ${o.variant_name}` : o.product_name
 
+/** "20 mL Espresso" untuk bahan setengah jadi, "20 × Roti" untuk produk. */
+export const productionOutputLabel = (o: { raw_material_id?: string | null; unit_name?: string | null; qty_output: number; product_name: string; variant_name: string | null }) =>
+  o.raw_material_id && o.unit_name
+    ? `${formatQuantity(o.qty_output)} ${o.unit_name} ${productionDisplayName(o)}`
+    : `${formatQuantity(o.qty_output)} × ${productionDisplayName(o)}`
+
 /** Kunci satu komponen — sama untuk isian dan baris pratinjau. */
 export const componentKey = (c: { raw_material_id?: string | null; product_id?: string | null; variant_id?: string | null }) =>
   c.raw_material_id ? `rm:${c.raw_material_id}` : `p:${c.product_id ?? ''}:${c.variant_id ?? ''}`
 
-export const getProductionProducts = (params?: { search?: string; components?: boolean }) =>
+export const getProductionProducts = (params?: { search?: string; components?: boolean; materials?: boolean }) =>
   api.get<ApiResponse<ProductionProduct[]>>('/production/products', { params })
 
 export const previewProduction = (body: ProductionOrderInput) =>

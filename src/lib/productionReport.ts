@@ -26,11 +26,11 @@ export function productionReportCsvRows(r: ProductionReport): CsvRow[] {
   return [
     ...r.orders.map(o => row(t('pdnCsvSectionOrder'), {
       when: formatDateTime(o.produced_at), number: o.number, outlet: o.outlet_name, name: productionDisplayName(o),
-      qty: o.qty_output, total: o.total_cost, avg: o.unit_cost,
+      qty: o.qty_output, unit: o.unit_name ?? '', total: o.total_cost, avg: o.unit_cost,
       status: o.status === 'voided' ? t('pdnVoidedReason', { reason: o.void_reason ?? '-' }) : t('pdnStatusDone'),
     })),
     ...r.products.map(p => row(t('pdnCsvSectionProduct'), {
-      name: productionDisplayName(p), qty: p.qty_output, total: p.total_cost, avg: p.avg_cost,
+      name: productionDisplayName(p), qty: p.qty_output, unit: p.unit_name ?? '', total: p.total_cost, avg: p.avg_cost,
       status: t('pdnStatOrdersCount', { count: p.orders }),
     })),
     ...r.components.map(c => row(t('pdnCsvSectionComponent'), {

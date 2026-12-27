@@ -8,7 +8,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { DataTable } from '@/components/ui/Table'
 import Badge from '@/components/ui/Badge'
 import ReportDateRange from '@/components/reports/ReportDateRange'
-import { getProductionReport, productionDisplayName, type ProductionOrder, type ProductionReport } from '@/api/production'
+import { getProductionReport, productionDisplayName, productionOutputLabel, type ProductionOrder, type ProductionReport } from '@/api/production'
 import { getOutletsByBusiness } from '@/api/outlets'
 import { useAuthStore } from '@/store/authStore'
 import { defaultLedgerRange } from '@/lib/cashBook'
@@ -45,7 +45,7 @@ export default function ProductionReportPage() {
   const productColumns = [
     { key: 'name', label: t('pdnFieldProduct'), render: (r: ProductRow) => <span className="text-sm font-medium text-foreground">{productionDisplayName(r)}</span> },
     { key: 'orders', label: t('pdnStatOrders'), className: 'text-right', render: (r: ProductRow) => <span className="tabular-nums">{r.orders}</span> },
-    { key: 'qty', label: t('pdnStatQty'), className: 'text-right', render: (r: ProductRow) => <span className="tabular-nums">{formatQuantity(r.qty_output)}</span> },
+    { key: 'qty', label: t('pdnStatQty'), className: 'text-right', render: (r: ProductRow) => <span className="tabular-nums">{formatQuantity(r.qty_output)}{r.raw_material_id && r.unit_name ? ` ${r.unit_name}` : ''}</span> },
     { key: 'total', label: t('pdnTotalCost'), className: 'text-right', render: (r: ProductRow) => <span className="tabular-nums font-semibold">{formatCurrency(r.total_cost)}</span> },
     { key: 'avg', label: t('pdnCsvAvgCost'), className: 'text-right', render: (r: ProductRow) => <span className="tabular-nums">{formatCurrency(r.avg_cost)}</span> },
   ]
@@ -65,7 +65,7 @@ export default function ProductionReportPage() {
         </div>
       ),
     },
-    { key: 'product', label: t('pdnFieldProduct'), render: (o: ProductionOrder) => <span className={`text-sm ${o.status === 'voided' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{formatQuantity(o.qty_output)} × {productionDisplayName(o)}</span> },
+    { key: 'product', label: t('pdnFieldProduct'), render: (o: ProductionOrder) => <span className={`text-sm ${o.status === 'voided' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{productionOutputLabel(o)}</span> },
     { key: 'outlet', label: t('pdnFieldOutlet'), render: (o: ProductionOrder) => <span className="text-xs text-muted-foreground">{o.outlet_name}</span> },
     { key: 'total', label: t('pdnTotalCost'), className: 'text-right', render: (o: ProductionOrder) => <span className="tabular-nums font-semibold">{formatCurrency(o.total_cost)}</span> },
     { key: 'status', label: t('labelStatus'), render: (o: ProductionOrder) => o.status === 'voided' ? <Badge variant="red">{t('pdnVoidedBadge')}</Badge> : <Badge variant="green">{t('pdnStatusDone')}</Badge> },

@@ -29,6 +29,8 @@ interface Props {
   onClose: () => void
   /** Dibuka dari produk: barang jadinya langsung terpilih. */
   initialProductId?: string
+  /** Dibuka dari bahan baku: bahan setengah jadinya langsung terpilih. */
+  initialRawMaterialId?: string
 }
 
 /**
@@ -37,15 +39,17 @@ interface Props {
  * dan ditambah sebelum disimpan. Kebutuhan vs stok dan biaya dihitung server
  * dengan aturan yang sama persis dengan penyimpanan.
  */
-export default function ProductionFormModal({ open, onClose, initialProductId }: Props) {
+export default function ProductionFormModal({ open, onClose, initialProductId, initialRawMaterialId }: Props) {
   const fieldId = useId()
   const qc = useQueryClient()
   const businessId = useAuthStore(s => s.user?.business?.id ?? '')
   const activeOutlet = useOutletStore(s => s.selected)
-  const [productId, setProductId] = useState(initialProductId ?? '')
+  const initialId = initialRawMaterialId ?? initialProductId ?? ''
+  const [productId, setProductId] = useState(initialId)
   const [variantId, setVariantId] = useState('')
   const [outletId, setOutletId] = useState(activeOutlet?.id ?? '')
-  const [qty, setQty] = useState('1')
+  /** Null = belum diketik: 1 produk, atau sebanyak sekali bikin untuk bahan setengah jadi. */
+  const [typedQty, setTypedQty] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
   const [updateCost, setUpdateCost] = useState(true)
   /** Null = belum ada daftar: minta resep dari server. */
@@ -58,15 +62,15 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!open) return
-    setProductId(initialProductId ?? ''); setVariantId(''); setOutletId(activeOutlet?.id ?? '')
-    setQty('1'); setNotes(''); setUpdateCost(true); setRows(null); setPerUnit({}); setAdding('')
+    setProductId(initialId); setVariantId(''); setOutletId(activeOutlet?.id ?? '')
+    setTypedQty(null); setNotes(''); setUpdateCost(true); setRows(null); setPerUnit({}); setAdding('')
     setIdempotencyKey(newIdempotencyKey())
-  }, [open, initialProductId, activeOutlet?.id])
+  }, [open, initialId, activeOutlet?.id])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const productsQuery = useQuery({
-    queryKey: ['production-products'],
-    queryFn: () => getProductionProducts(),
+    queryKey: ['production-products', 'materials'],
+    queryFn: () => getProductionProducts({ materials: true }),
     select: res => res.data.data,
     enabled: open,
   })
@@ -93,13 +97,16 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
   // Tanpa outlet aktif, usaha satu outlet tidak perlu memilih.
   const effectiveOutletId = outletId || (outlets.length === 1 ? outlets[0].id : '')
   const products = productsQuery.data ?? []
+  const hasMaterials = products.some(p => p.kind === 'raw_material')
   const product = products.find(p => p.id === productId)
+  const isMaterial = product?.kind === 'raw_material'
+  const qty = typedQty ?? String(isMaterial ? product?.recipe_yield || 1 : 1)
   const qtyOutput = Number(qty)
-  const ready = !!product && !!effectiveOutletId && (!product.has_variant || !!variantId) && Number.isInteger(qtyOutput) && qtyOutput > 0
+  const ready = !!product && !!effectiveOutletId && (!product.has_variant || !!variantId) && (isMaterial ? Number.isFinite(qtyOutput) : Number.isInteger(qtyOutput)) && qtyOutput > 0
 
   const input: ProductionOrderInput | null = ready ? {
     outlet_id: effectiveOutletId,
-    product_id: productId,
+    ...(isMaterial ? { raw_material_id: productId } : { product_id: productId }),
     variant_id: variantId || undefined,
     qty_output: qtyOutput,
     notes: notes.trim() || undefined,
@@ -149,7 +156,7 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
   const infoByKey = useMemo(() => new Map((preview?.components ?? []).map(c => [componentKey(c), c])), [preview])
 
   const changeQty = (value: string) => {
-    setQty(value)
+    setTypedQty(value)
     const n = Number(value)
     if (!rows || !Number.isFinite(n) || n <= 0) return
     // Komponen resep ikut jumlah hasil; komponen tambahan dibiarkan.
@@ -180,6 +187,7 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
       qc.invalidateQueries({ queryKey: ['outlet-stocks'] })
       qc.invalidateQueries({ queryKey: ['stock-movements'] })
       qc.invalidateQueries({ queryKey: ['products'] })
+      qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('raw-material') })
       onClose()
     },
     onError: (e) => toast.error(getErrorMessage(e)),
@@ -196,12 +204,13 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
             <label htmlFor={`${fieldId}-1`} className="text-xs font-medium text-muted-foreground mb-1 block">{t('pdnFieldProduct')}</label>
             <SearchableSelect id={`${fieldId}-1`}
               value={productId}
-              onChange={(v) => { setProductId(v); setVariantId(''); resetComponents() }}
+              onChange={(v) => { setProductId(v); setVariantId(''); setTypedQty(null); resetComponents() }}
               options={products.map(p => ({
                 value: p.id,
                 label: p.name,
+                group: hasMaterials ? (p.kind === 'raw_material' ? t('pdnGroupMaterials') : t('pdnGroupProducts')) : undefined,
                 hint: [p.component_count > 0 ? t('pdnComponentCount', { count: p.component_count }) : t('pdnNoRecipe'),
-                  p.stock_mode !== 'produced' ? t('pdnNotProducedShort') : ''].filter(Boolean).join(' · '),
+                  p.kind !== 'raw_material' && p.stock_mode !== 'produced' ? t('pdnNotProducedShort') : ''].filter(Boolean).join(' · '),
               }))}
               placeholder={productsQuery.isLoading ? t('loading') : t('pdnPickProduct')}
               searchable
@@ -225,7 +234,7 @@ export default function ProductionFormModal({ open, onClose, initialProductId }:
             <label htmlFor={`${fieldId}-3`} className="text-xs font-medium text-muted-foreground mb-1 block">
               {t('pdnFieldQty')}{product?.unit_name ? ` (${product.unit_name})` : ''}
             </label>
-            <NumericInput id={`${fieldId}-3`} value={qty} min={1} step={1} onChange={(e) => changeQty(e.target.value)} className={inputClass} />
+            <NumericInput id={`${fieldId}-3`} value={qty} min={isMaterial ? 0 : 1} step={isMaterial ? 'any' : 1} onChange={(e) => changeQty(e.target.value)} className={inputClass} />
           </div>
           {outlets.length > 1 && (
             <div>

@@ -87,3 +87,39 @@ it('picks a court and time straight from the all-courts schedule', async () => {
   await act(async () => { cell.click(); await tick() })
   expect(host.textContent).toContain(t('pbSummary', { court: 'Lapangan 2', time: '09.00–10.00' }))
 })
+
+it('books a car wash by package and plate, on whichever lane is free', async () => {
+  const wash: PublicBookingInfo = {
+    ...fixture,
+    courts: [{ ...fixture.courts[0], name: 'Jalur 1', hourly_rate: 0 }, { ...fixture.courts[0], id: 'c2', name: 'Jalur 2', hourly_rate: 0 }],
+    service_booking: true,
+    services: [{ product_id: 'p1', name: 'cuci reguler', price: 50000 }, { product_id: 'p2', name: 'cuci + wax', price: 85000 }],
+    fields: [
+      { key: 'plat_nomor', label: 'Plat Nomor', hint: '', required: true },
+      { key: 'jenis_mobil', label: 'Jenis Mobil', hint: '', required: false },
+    ],
+  }
+  vi.mocked(getPublicBooking).mockResolvedValue({ data: { data: wash } } as Awaited<ReturnType<typeof getPublicBooking>>)
+  await act(async () => { void client.invalidateQueries(); await tick() })
+  // Jalurnya urusan toko: pelanggan tidak ditanya.
+  expect(host.textContent).not.toContain('Jalur 1')
+  await act(async () => { button('Wax').click(); await tick() })
+  // 09.00 penuh di Jalur 1 tetapi kosong di Jalur 2.
+  await act(async () => { button('09.00').click(); await tick() })
+  expect(button(t('pbSubmit')).disabled).toBe(true)
+  await act(async () => {
+    type(host.querySelector('#wb-name')!, 'Rudi'); type(host.querySelector('#wb-phone')!, '081399990011'); await tick()
+  })
+  expect(button(t('pbSubmit')).disabled).toBe(true)
+  await act(async () => { type(host.querySelector('#wb-plat_nomor')!, 'b 1177 kjs'); await tick() })
+  expect(button(t('pbSubmit')).disabled).toBe(false)
+  await act(async () => {
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await tick()
+  })
+  expect(createPublicBooking).toHaveBeenCalledWith('tok', expect.objectContaining({
+    court_id: 'c2', starts_at: '2030-01-10T09:00:00+07:00', ends_at: '2030-01-10T10:00:00+07:00',
+    services: [{ product_id: 'p2', product_variant_id: undefined }],
+    field_values: [{ field_key: 'plat_nomor', value: 'B 1177 KJS' }],
+  }))
+  expect(host.textContent).toContain(t('wbSuccessBody', { number: 'BK-300110-001' }))
+})

@@ -76,3 +76,29 @@ export interface ImportResult {
   failed: number
   errors: { row: number; product: string; message: string }[]
 }
+
+export interface RawMaterialRecipeItem {
+  raw_material_id: string
+  name: string
+  unit_name: string | null
+  quantity: number
+  avg_cost: number
+}
+
+/** Resep bahan setengah jadi: takaran untuk SEKALI BIKIN, hasilnya `yield`. */
+export interface RawMaterialRecipe {
+  raw_material_id: string
+  name: string
+  unit_name: string | null
+  yield: number
+  total_cost: number
+  unit_cost: number
+  items: RawMaterialRecipeItem[]
+}
+
+export const getRawMaterialRecipe = (id: string) =>
+  api.get<ApiResponse<RawMaterialRecipe>>(`/raw-material/${id}/recipe`)
+
+/** items kosong = bahan ini tidak lagi dibuat sendiri. */
+export const saveRawMaterialRecipe = (id: string, data: { yield: number; items: { raw_material_id: string; quantity: number }[] }) =>
+  api.put<ApiResponse<RawMaterialRecipe>>(`/raw-material/${id}/recipe`, data)

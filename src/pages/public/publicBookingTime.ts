@@ -89,6 +89,28 @@ export function slotOptions(
   return out
 }
 
+/** Satu jam booking cuci dan jalur kosong yang akan dipakai. */
+export interface WashSlot extends SlotOption {
+  court: PublicBookingCourt | null
+}
+
+/**
+ * Jam cuci dari SEMUA jalur: kosong bila satu jalur saja masih kosong. Satu
+ * mobil selalu menempati satu slot jalurnya.
+ */
+export function washSlots(info: ScheduleView & { courts: PublicBookingCourt[] }, now: number = Date.now()): WashSlot[] {
+  const byMinute = new Map<number, WashSlot>()
+  for (const court of info.courts) {
+    for (const o of slotOptions(info, court, court.slot_minutes > 0 ? court.slot_minutes : 60, now)) {
+      const seen = byMinute.get(o.minute)
+      if (!seen || (seen.state !== 'free' && o.state === 'free')) {
+        byMinute.set(o.minute, { ...o, court: o.state === 'free' ? court : null })
+      }
+    }
+  }
+  return [...byMinute.values()].sort((a, b) => a.minute - b.minute)
+}
+
 /** Jam mulai yang masih kosong untuk [court] dengan durasi [duration] menit. */
 export function freeStarts(
   info: ScheduleView,
