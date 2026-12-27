@@ -24,6 +24,7 @@ import {
 } from '@/lib/money'
 import BarcodeField from '@/components/products/BarcodeField'
 import { verticalExamples } from '@/lib/verticalExamples'
+import { hasServiceQueue } from '@/lib/serviceQueue'
 import { DRUG_CLASSES, drugClassAccent, drugClassRequiresPrescription } from '@/lib/constants'
 import { useAuthStore } from '@/store/authStore'
 import type { Product, Category, Brand, Unit, Tax, Outlet, StaffCommissionType } from '@/types'
@@ -345,6 +346,8 @@ export default function ProductFormModal({
   const [isActive, setIsActive] = useState(true)
   const [isAvailable, setIsAvailable] = useState(true)
   const [isCookable, setIsCookable] = useState(false)
+  const asksQueueService = hasServiceQueue(business?.business_vertical?.code)
+  const [isQueueService, setIsQueueService] = useState<boolean | null>(null)
   const [excludeFromStaffSales, setExcludeFromStaffSales] = useState(false)
   // Komisi penjual. Nominal untuk barang terukur diisi per satuan jualnya,
   // sama seperti harga, dan dikirim per kg — lihat priceOut.
@@ -468,6 +471,7 @@ export default function ProductFormModal({
       setIsActive(editProduct.is_active)
       setIsAvailable(editProduct.is_available)
       setIsCookable(editProduct.is_cookable)
+      setIsQueueService(editProduct.is_queue_service ?? false)
       setExcludeFromStaffSales(editProduct.exclude_from_staff_sales ?? false)
       const storedCommission = editProduct.staff_commission_type ?? 'NONE'
       const storedCommissionValue = editProduct.staff_commission_value ?? 0
@@ -553,7 +557,7 @@ export default function ProductFormModal({
     setSku(generateRandomSKU()); setBarcodes([]); setTrackStock(false)
     setGlobalInitialStock(''); setGlobalMinStock('')
     setPerOutletStock(false)
-    setUnitId(''); setTaxId(''); setIsActive(true); setIsAvailable(true); setIsCookable(false); setExcludeFromStaffSales(false); setCommissionType('NONE'); setCommissionValue(''); setIsPreOrder(false); setPreOrderDays(''); setIsOpenPrice(false); setPriceFromExtras(false); setStockProduced(false); setModifierGroupIds([])
+    setUnitId(''); setTaxId(''); setIsActive(true); setIsAvailable(true); setIsCookable(false); setIsQueueService(null); setExcludeFromStaffSales(false); setCommissionType('NONE'); setCommissionValue(''); setIsPreOrder(false); setPreOrderDays(''); setIsOpenPrice(false); setPriceFromExtras(false); setStockProduced(false); setModifierGroupIds([])
     setIsWeightBased(false)
     setWeightUnit('kg')
     setConsignorId('')
@@ -638,6 +642,7 @@ export default function ProductFormModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) { toast.error(t('productNameRequired')); setTab(0); return }
+    if (asksQueueService && isQueueService === null) { toast.error(t('productQueueRequired')); setTab(0); return }
     if (hasVariant && variantRows.length === 0) { toast.error(t('productVariantRequired')); setTab(0); return }
     const validOptional = (value: string) => value === '' || validNumericInput(value)
     const validStock = (value: string) => value === '' || (measuredStock ? validNumericInput(value) : validWholeNumberInput(value))
@@ -754,7 +759,8 @@ export default function ProductFormModal({
           track_stock: !hasVariant ? trackStock : undefined,
           is_active: isActive,
           is_available: isAvailable,
-          is_cookable: isCookable,
+          is_cookable: isCookable && !(asksQueueService && isQueueService),
+          ...(asksQueueService ? { is_queue_service: isQueueService === true } : {}),
           exclude_from_staff_sales: excludeFromStaffSales,
           // Respons yang tidak membawa kolom komisi (server lama) dan
           // tidak disentuh pemilik: jangan dikirim, agar tidak menimpa.
@@ -813,7 +819,8 @@ export default function ProductFormModal({
           track_stock: !hasVariant ? trackStock : undefined,
           is_active: isActive,
           is_available: isAvailable,
-          is_cookable: isCookable,
+          is_cookable: isCookable && !(asksQueueService && isQueueService),
+          ...(asksQueueService ? { is_queue_service: isQueueService === true } : {}),
           exclude_from_staff_sales: excludeFromStaffSales,
           ...commissionPayload,
           ...preOrderPayload,
@@ -878,6 +885,22 @@ export default function ProductFormModal({
         {/* ── Tab 0: Info Produk ─────────────────────────────────────────── */}
         {tab === 0 && (
           <div className="space-y-5">
+            {asksQueueService && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold">{t('productQueueKind')}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {([true, false] as const).map(v => (
+                    <button key={String(v)} type="button" aria-pressed={isQueueService === v} onClick={() => setIsQueueService(v)}
+                      className={`rounded-full border px-4 py-2 text-sm font-semibold ${isQueueService === v ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
+                      {t(v ? 'productQueueWash' : 'productQueueCafe')}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t(isQueueService === null ? 'productQueueRequired' : isQueueService ? 'productQueueWashHint' : 'productQueueCafeHint')}
+                </p>
+              </fieldset>
+            )}
             {/* Image */}
             <div className="flex items-center gap-4">
               <div

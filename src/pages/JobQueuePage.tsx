@@ -10,6 +10,7 @@ import { useOutletStore } from '@/store/outletStore'
 import { formatCurrency, getErrorMessage, toTitleCase } from '@/lib/utils'
 import { activeLocale, t } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
+import { CAR_TYPE_FIELD_KEY, hasServiceQueue, PLATE_FIELD_KEY, SERVICE_QUEUE_OPEN_STATUSES } from '@/lib/serviceQueue'
 import type { MessageKey } from '@/lib/messages'
 
 /** Alur status per archetype — sama dengan OrderArchetype.validNextStatuses di aplikasi. */
@@ -26,14 +27,15 @@ export default function JobQueuePage() {
   const outletId = useOutletStore(s => s.selected?.id)
   const user = useAuthStore(s => s.user)
   const archetype = (user?.business?.business_vertical?.order_archetype || user?.business?.business_type?.order_archetype || '').toUpperCase()
-  const flow = FLOWS[archetype] ?? FLOWS.DELAYED_SERVICE
-  const statuses = Object.keys(flow).concat(Object.values(flow).flat()).filter((v, i, a) => v !== 'canceled' && a.indexOf(v) === i)
+  const isWash = hasServiceQueue(user?.business?.business_vertical?.code)
+  const flow = isWash ? FLOWS.DELAYED_SERVICE : FLOWS[archetype] ?? FLOWS.DELAYED_SERVICE
+  const statuses = isWash ? SERVICE_QUEUE_OPEN_STATUSES : Object.keys(flow).concat(Object.values(flow).flat()).filter((v, i, a) => v !== 'canceled' && a.indexOf(v) === i)
   const [status, setStatus] = useState<string>('open')
   const qc = useQueryClient()
   const locale = activeLocale()
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['job-queue', outletId ?? null, status],
-    queryFn: () => getTransactions({ outlet_id: outletId, fulfillment_status: status, sort_by: 'created_at', order_by: 'asc', limit: 100 })
+    queryKey: ['job-queue', outletId ?? null, status, isWash],
+    queryFn: () => getTransactions({ outlet_id: outletId, fulfillment_status: isWash && status === 'open' ? SERVICE_QUEUE_OPEN_STATUSES.join(',') : status, sort_by: 'created_at', order_by: 'asc', limit: 100 })
       .then(r => r.data.data?.results ?? []),
     refetchInterval: 15_000,
   })
@@ -43,10 +45,16 @@ export default function JobQueuePage() {
     onError: e => toast.error(getErrorMessage(e)),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['job-queue'] }),
   })
-  const label = (s: string) => t(`jqStatus_${s}` as MessageKey) || s
+  const label = (s: string) => t(`${isWash && s !== 'canceled' ? 'sqStatus' : 'jqStatus'}_${s}` as MessageKey) || s
+  const actionLabel = (s: string) => isWash && s !== 'canceled' ? t(`sqAction_${s}` as MessageKey) : label(s)
+  const move = async (tx: (typeof data)[number], next: string) => {
+    if (next === 'canceled' && !await confirmDialog(t('jqCancelConfirm'), { confirmLabel: t('actionCancelOrder'), cancelLabel: t('bmCancelKeep'), danger: true })) return
+    if (isWash && next === 'picked_up' && tx.payment_status !== 'paid' && !await confirmDialog(t('sqUnpaidConfirm', { total: formatCurrency(tx.final_price) }), { confirmLabel: t('sqUnpaidHandOver'), cancelLabel: t('bmCancelKeep') })) return
+    advance.mutate({ id: tx.transaction_id, next })
+  }
   return (
     <div className="flex flex-col h-full min-h-0 min-w-0 overflow-hidden">
-      <Header title={t('jqTitle')} subtitle={t('jqHint')} />
+      <Header title={t(isWash ? 'sqTitle' : 'jqTitle')} subtitle={t(isWash ? 'sqHint' : 'jqHint')} />
       <div className="page-content flex-1 min-h-0 min-w-0 overflow-y-auto p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap gap-2">
           {['open', ...statuses].map(s => (
@@ -56,10 +64,14 @@ export default function JobQueuePage() {
             </button>
           ))}
         </div>
-        {isLoading ? <p className="text-sm text-muted-foreground">{t('loading')}</p> : error ? <p role="alert" className="text-sm text-destructive">{getErrorMessage(error)}</p> : data.length === 0 ? <div className="rounded-2xl border border-border bg-card"><EmptyState icon={<Clipboard size={26} />} title={t('jqEmpty')} /></div> : (
+        {isLoading ? <p className="text-sm text-muted-foreground">{t('loading')}</p> : error ? <p role="alert" className="text-sm text-destructive">{getErrorMessage(error)}</p> : data.length === 0 ? <div className="rounded-2xl border border-border bg-card"><EmptyState icon={<Clipboard size={26} />} title={t(isWash ? 'sqEmpty' : 'jqEmpty')} /></div> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {data.map(tx => {
               const cur = tx.fulfillment_status ?? ''
+              const fieldOf = (key: string) => tx.field_values?.find(f => f.field_key === key)?.value.trim()
+              const plate = isWash ? fieldOf(PLATE_FIELD_KEY) : undefined
+              const carType = isWash ? fieldOf(CAR_TYPE_FIELD_KEY) : undefined
+              const otherFields = isWash ? (tx.field_values ?? []).filter(f => f.value.trim() && f.field_key !== PLATE_FIELD_KEY && f.field_key !== CAR_TYPE_FIELD_KEY) : []
               return (
                 <section key={tx.transaction_id} className="rounded-xl border border-border bg-card p-4 space-y-2" data-job={tx.transaction_id}>
                   <div className="flex items-center justify-between gap-2">
@@ -67,13 +79,20 @@ export default function JobQueuePage() {
                     <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{label(cur)}</span>
                   </div>
                   <p className="text-sm">{tx.customer?.name ? toTitleCase(tx.customer.name) : '–'}</p>
+                  {(plate || carType) && (
+                    <p className="flex flex-wrap items-center gap-2 text-sm">
+                      {plate && <span className="rounded-lg border border-border bg-muted px-2 py-0.5 font-semibold uppercase">{plate}</span>}
+                      {carType}
+                    </p>
+                  )}
+                  {otherFields.map(f => <p key={f.field_key} className="text-xs text-muted-foreground">{f.label}: {f.value}</p>)}
                   <p className="text-xs text-muted-foreground">{formatCurrency(tx.final_price)} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(tx.created_at))}</p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {(flow[cur] ?? []).map(next => (
                       <button key={next} type="button" disabled={advance.isPending}
-                        onClick={async () => { if (next !== 'canceled' || await confirmDialog(t('jqCancelConfirm'), { confirmLabel: t('actionCancelOrder'), cancelLabel: t('bmCancelKeep'), danger: true })) advance.mutate({ id: tx.transaction_id, next }) }}
+                        onClick={() => void move(tx, next)}
                         className={next === 'canceled' ? 'rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-red-600' : 'rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'}>
-                        {label(next)}
+                        {actionLabel(next)}
                       </button>
                     ))}
                   </div>

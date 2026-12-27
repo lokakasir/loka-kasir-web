@@ -451,6 +451,8 @@ export interface Product {
   is_taxable: boolean
   /** Apakah produk ini perlu dimasak/diproses dapur. Jika true, tampil di KDS. */
   is_cookable: boolean
+  /** Layanan yang masuk antrean cuci; hanya dipakai usaha di lib/serviceQueue. */
+  is_queue_service?: boolean
   /** Tidak dihitung ke omzet karyawan — lihat Category.exclude_from_staff_sales. */
   exclude_from_staff_sales?: boolean
   /** Komisi penjual: FIXED = rupiah per satuan terjual (per kg untuk barang

@@ -105,6 +105,7 @@ export interface CreateProductPayload {
   is_active?: boolean
   is_available?: boolean
   is_cookable?: boolean
+  is_queue_service?: boolean
   exclude_from_staff_sales?: boolean
   /** Komisi penjual. FIXED butuh nilai > 0; PERCENT 0 < nilai ≤ 100. */
   staff_commission_type?: StaffCommissionType
@@ -279,6 +280,7 @@ export interface UpdateProductPayload {
   is_active?: boolean
   is_available?: boolean
   is_cookable?: boolean
+  is_queue_service?: boolean
   exclude_from_staff_sales?: boolean
   /** Dihilangkan = pertahankan komisi tersimpan; 'NONE' = hapus komisi. */
   staff_commission_type?: StaffCommissionType
