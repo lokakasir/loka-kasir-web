@@ -16,6 +16,8 @@ import type { MessageKey } from '@/lib/messages'
 /** Alur status per archetype — sama dengan OrderArchetype.validNextStatuses di aplikasi. */
 const FLOWS: Record<string, Record<string, string[]>> = {
   DELAYED_SERVICE: { received: ['processing', 'canceled'], processing: ['completed'], completed: ['picked_up'] },
+  // Cuci mobil: "completed" berarti finishing, jadi ada satu tahap lagi sebelum diserahkan.
+  WASH: { received: ['processing', 'canceled'], processing: ['completed'], completed: ['ready_pickup'], ready_pickup: ['picked_up'] },
   BOOKING: { booked: ['confirmed', 'canceled'], confirmed: ['ongoing'], ongoing: ['completed'] },
   CUSTOM_PROJECT: { request: ['quotation', 'canceled'], quotation: ['approved', 'canceled'], approved: ['production'], production: ['done'] },
 }
@@ -28,7 +30,7 @@ export default function JobQueuePage() {
   const user = useAuthStore(s => s.user)
   const archetype = (user?.business?.business_vertical?.order_archetype || user?.business?.business_type?.order_archetype || '').toUpperCase()
   const isWash = hasServiceQueue(user?.business?.business_vertical?.code)
-  const flow = isWash ? FLOWS.DELAYED_SERVICE : FLOWS[archetype] ?? FLOWS.DELAYED_SERVICE
+  const flow = isWash ? FLOWS.WASH : FLOWS[archetype] ?? FLOWS.DELAYED_SERVICE
   const statuses = isWash ? SERVICE_QUEUE_OPEN_STATUSES : Object.keys(flow).concat(Object.values(flow).flat()).filter((v, i, a) => v !== 'canceled' && a.indexOf(v) === i)
   const [status, setStatus] = useState<string>('open')
   const qc = useQueryClient()

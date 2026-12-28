@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import QRCode from 'qrcode'
+import { qrisHasAmount } from '@/lib/qrisAmount'
+import { formatCurrency } from '@/lib/utils'
 import * as Loka from '@/components/icons/loka'
 import { PublicHeader, IconTile, PoweredByLoka, PublicLoading, PublicNotice } from './PublicChrome'
 import { usePublicLocale } from './publicLocale'
@@ -656,6 +658,9 @@ function SignupPayment({ memberToken, initial, wa }: { memberToken: string; init
         {t('signupPayTitle', { plan: titleCase(initial.plan_name) })} · {formatMoney(initial.amount)}
       </p>
       {qr && <img src={qr} alt="QRIS" className="mx-auto w-60 h-60 rounded-xl ring-1 ring-gray-200" />}
+      {!qrisHasAmount(initial.qris_payload) && (
+        <p className="text-sm font-medium text-gray-700">{t('menuPayTypeAmount', { amount: formatCurrency(initial.amount) })}</p>
+      )}
       <p className="text-xs text-gray-500">{t('signupPayHint')}</p>
       {initial.mode === 'manual' && (
         <button type="button" disabled={claim.isPending}

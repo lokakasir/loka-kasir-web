@@ -50,12 +50,20 @@ afterEach(() => { act(() => root.unmount()); host.remove() })
 
 it('cuci mobil: hanya meminta status antrean cuci dan menampilkan platnya', async () => {
   await open('CUCI_MOBIL', 'PREPARED_ORDER', [car({})])
-  expect(getTransactions).toHaveBeenCalledWith(expect.objectContaining({ fulfillment_status: 'received,processing,completed' }))
+  expect(getTransactions).toHaveBeenCalledWith(expect.objectContaining({ fulfillment_status: 'received,processing,completed,ready_pickup' }))
   for (const text of ['B 1902 KZT', 'Pajero putih', 'Barang di Mobil: karpet', 'Finishing']) expect(host.textContent).toContain(text)
 })
 
-it('mobil yang belum dibayar ditanyakan dulu', async () => {
+it('finishing dilanjutkan ke siap diambil, belum diserahkan', async () => {
   await open('CUCI_MOBIL', 'PREPARED_ORDER', [car({})])
+  expect(host.textContent).not.toContain('Selesai, serahkan mobil')
+  await press('Tandai siap diambil')
+  expect(confirmDialog).not.toHaveBeenCalled()
+  expect(updateOrderStatus).toHaveBeenCalledWith('t1', 'ready_pickup', 'u1')
+})
+
+it('mobil yang belum dibayar ditanyakan dulu', async () => {
+  await open('CUCI_MOBIL', 'PREPARED_ORDER', [car({ fulfillment_status: 'ready_pickup' })])
   vi.mocked(confirmDialog).mockResolvedValueOnce(false)
   await press('Selesai, serahkan mobil')
   expect(confirmDialog).toHaveBeenCalledOnce()
@@ -67,7 +75,7 @@ it('mobil yang belum dibayar ditanyakan dulu', async () => {
 })
 
 it('mobil yang sudah dibayar langsung diserahkan', async () => {
-  await open('CUCI_MOBIL', 'PREPARED_ORDER', [car({ payment_status: 'paid' })])
+  await open('CUCI_MOBIL', 'PREPARED_ORDER', [car({ fulfillment_status: 'ready_pickup', payment_status: 'paid' })])
   await press('Selesai, serahkan mobil')
   expect(confirmDialog).not.toHaveBeenCalled()
   expect(updateOrderStatus).toHaveBeenCalledWith('t1', 'picked_up', 'u1')

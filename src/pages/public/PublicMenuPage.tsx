@@ -6,6 +6,7 @@ import { PublicHeader, HeaderChip, PoweredByLoka, PublicLoading, Spinner, Public
 import { usePublicLocale } from './publicLocale'
 import { productGlyph } from './publicGlyph'
 import QRCode from 'qrcode'
+import { qrisHasAmount } from '@/lib/qrisAmount'
 import { isAxiosError } from 'axios'
 import toast from 'react-hot-toast'
 import {
@@ -1826,7 +1827,7 @@ export function PickupPay({ orderId, orderCode, onBack, onUseDeposit }: {
         <p className="relative text-sm text-white/80">{t('menuPayAmount')}</p>
         <p className="relative text-3xl font-semibold mt-1 tracking-tight">{formatCurrency(bill.amount)}</p>
       </div>
-      <div className="max-w-sm mx-auto px-4 -mt-12 pb-8">
+      <div className="relative max-w-sm mx-auto px-4 -mt-12 pb-8">
         <div className="bg-white rounded-3xl shadow-xl ring-1 ring-gray-200/70 p-5 text-center">
           <p className="text-xs font-semibold tracking-widest text-gray-900">QRIS</p>
           <div className="mt-3">
@@ -1841,7 +1842,7 @@ export function PickupPay({ orderId, orderCode, onBack, onUseDeposit }: {
             )}
           </div>
           <p className="text-sm text-gray-600 mt-4">
-            {qr ? t('menuPayHint') : t('menuPayTypeAmount', { amount: formatCurrency(bill.amount) })}
+            {qr && qrisHasAmount(bill.qris_payload) ? t('menuPayHint') : t('menuPayTypeAmount', { amount: formatCurrency(bill.amount) })}
           </p>
           <div className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full py-1.5 px-3 mt-3 ${urgent ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'}`}>
             <Loka.Clock size={12} />

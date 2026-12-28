@@ -298,16 +298,13 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
       })
       const res = await updateOutletQris(outlet.id, base64)
       setQrisImageUrl(res.data.data.qris_image_url ?? null)
-      // Server membaca Teks QRIS dari foto dan sudah menyimpannya. Kolomnya
-      // diisi juga: Simpan mengirim isi kolom ini, dan kolom yang masih kosong
-      // akan menghapus teks yang barusan terbaca.
-      const readText = res.data.data.qris_payload?.trim()
-      if (readText) {
-        setForm((prev) => ({ ...prev, qris_payload: readText }))
-        toast.success(t(form.qris_dynamic_enabled ? 'outletQrisUploadedWithText' : 'outletQrisUploadedSuggestDynamic'))
-      } else {
-        toast.success(t('outletQrisUploaded'))
-      }
+      // Server membaca Teks QRIS dari foto, menyimpannya, dan menyalakan QR
+      // bernominal. Formnya disamakan: Simpan mengirim isi form, dan isian lama
+      // akan menimpa yang barusan tersimpan.
+      const readText = res.data.data.qris_payload?.trim() ?? ''
+      const dynamic = !!readText && (form.qris_dynamic_enabled || !!res.data.data.qris_dynamic_enabled)
+      setForm((prev) => ({ ...prev, qris_payload: readText, qris_dynamic_enabled: dynamic }))
+      toast.success(t(!readText ? 'outletQrisUploaded' : dynamic ? 'outletQrisUploadedWithText' : 'outletQrisUploadedSuggestDynamic'))
     } catch (err) {
       toast.error(getErrorMessage(err))
     } finally {

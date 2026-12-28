@@ -19,6 +19,8 @@ export function notificationRoute(type: string): string | null {
     case 'transaction':
     case 'refund':
     case 'NEW_SELF_ORDER':
+    case 'NEW_WASH_ORDER':
+    case 'WASH_READY':
       return '/transactions'
 
     case 'kasbon':
