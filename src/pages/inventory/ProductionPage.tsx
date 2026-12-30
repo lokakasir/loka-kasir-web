@@ -86,7 +86,7 @@ export default function ProductionPage() {
             {productionOutputLabel(row)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {[row.outlet_name, t('pdnComponentCount', { count: row.item_count }), row.created_by_name].filter(Boolean).join(' · ')}
+            {[row.raw_material_id ? t('pdnGroupMaterials') : '', row.outlet_name, t('pdnComponentCount', { count: row.item_count }), row.created_by_name].filter(Boolean).join(' · ')}
           </p>
         </div>
       ),
@@ -129,7 +129,7 @@ export default function ProductionPage() {
 
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <StatCard title={t('pdnStatOrders')} value={String(list?.summary.orders ?? 0)} icon={<Factory size={20} />} color="blue" loading={listQuery.isLoading} />
-          <StatCard title={t('pdnStatQty')} value={formatQuantity(list?.summary.qty_output ?? 0)} icon={<Package size={20} />} color="green" loading={listQuery.isLoading} />
+          <StatCard title={t('pdnStatQty')} value={formatQuantity(list?.summary.qty_output ?? 0)} subtitle={list?.summary.semi_finished_orders ? t('pdnStatSemi', { count: list.summary.semi_finished_orders }) : undefined} icon={<Package size={20} />} color="green" loading={listQuery.isLoading} />
           <StatCard title={t('pdnStatCost')} value={formatCurrency(list?.summary.total_cost ?? 0)} icon={<Wallet size={20} />} color="purple" emphasis loading={listQuery.isLoading} />
           <StatCard title={t('pdnStatVoided')} value={String(list?.summary.voided ?? 0)} icon={<XCircle size={20} />} color="red" loading={listQuery.isLoading} />
         </div>

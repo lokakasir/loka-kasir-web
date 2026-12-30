@@ -510,7 +510,7 @@ export default function App() {
         <Route path="inventory/movements"       element={<Page element={<PlanGate require="pro" feature="Keluar-Masuk Stok"><StockMovementPage /></PlanGate>}  permission={PERMS.INVENTORY_VIEW} />} />
         {/* Produksi: server menerima inventory.hpp ATAU inventory.edit; laporannya juga reports.financial. */}
         <Route path="inventory/production" element={<Page element={<PlanGate require="pro" feature="Produksi"><ProductionPage /></PlanGate>} anyOf={[PERMS.INVENTORY_HPP, PERMS.INVENTORY_EDIT]} />} />
-        <Route path="reports/production" element={<Page element={<PlanGate require="pro" feature="Laporan Perakitan"><ProductionReportPage /></PlanGate>} anyOf={[PERMS.INVENTORY_HPP, PERMS.INVENTORY_EDIT, PERMS.REPORTS_FINANCIAL]} />} />
+        <Route path="reports/production" element={<Page element={<PlanGate require="pro" feature="Laporan Produksi"><ProductionReportPage /></PlanGate>} anyOf={[PERMS.INVENTORY_HPP, PERMS.INVENTORY_EDIT, PERMS.REPORTS_FINANCIAL]} />} />
         <Route path="inventory/raw-materials"   element={<Page element={<PlanGate require="pro" feature="Bahan Baku"><RawMaterialsPage /></PlanGate>}   permission={PERMS.INVENTORY_VIEW} />} />
         <Route path="inventory/suppliers"       element={<Page element={<PlanGate require="pro" feature="Supplier"><SuppliersPage /></PlanGate>}       permission={PERMS.INVENTORY_VIEW} />} />
         <Route path="inventory/purchase-orders" element={<Page element={<PlanGate require="pro" feature="Pesanan ke Supplier"><PurchaseOrdersPage /></PlanGate>}  permission={PERMS.INVENTORY_VIEW} />} />

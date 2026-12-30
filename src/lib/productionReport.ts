@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n'
 type CsvRow = Record<string, string | number>
 
 /**
- * CSV Laporan Perakitan: tiga bagian dalam satu berkas (produksi, per barang
+ * CSV Laporan Produksi: tiga bagian dalam satu berkas (produksi, per barang
  * jadi, komponen) dengan kolom Bagian — sama dengan ekspor aplikasi. Tanpa
  * baris TOTAL: biaya yang sama muncul di ketiga bagian.
  */

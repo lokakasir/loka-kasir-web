@@ -21,7 +21,7 @@ import type { Outlet } from '@/types'
 type ProductRow = ProductionReport['products'][number]
 type ComponentRow = ProductionReport['components'][number]
 
-/** Laporan Perakitan — per produksi, per barang jadi, dan komponen terpakai. */
+/** Laporan Produksi — per produksi, per barang jadi, dan komponen terpakai. */
 export default function ProductionReportPage() {
   const businessId = useAuthStore(s => s.user?.business?.id ?? '')
   const [range, setRange] = useState(defaultLedgerRange)
@@ -101,13 +101,13 @@ export default function ProductionReportPage() {
         </div>
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <StatCard title={t('pdnStatOrders')} value={String(report?.summary.orders ?? 0)} icon={<Factory size={20} />} color="blue" loading={reportQuery.isLoading} />
-          <StatCard title={t('pdnStatQty')} value={formatQuantity(report?.summary.qty_output ?? 0)} icon={<Package size={20} />} color="green" loading={reportQuery.isLoading} />
+          <StatCard title={t('pdnStatQty')} value={formatQuantity(report?.summary.qty_output ?? 0)} subtitle={report?.summary.semi_finished_orders ? t('pdnStatSemi', { count: report.summary.semi_finished_orders }) : undefined} icon={<Package size={20} />} color="green" loading={reportQuery.isLoading} />
           <StatCard title={t('pdnStatCost')} value={formatCurrency(report?.summary.total_cost ?? 0)} icon={<Wallet size={20} />} color="purple" emphasis loading={reportQuery.isLoading} />
           <StatCard title={t('pdnStatVoided')} value={String(report?.summary.voided ?? 0)} icon={<XCircle size={20} />} color="red" loading={reportQuery.isLoading} />
         </div>
         {card(t('pdnReportByProduct'),
           <DataTable columns={productColumns as never[]} data={(report?.products ?? []) as never[]} loading={reportQuery.isLoading} error={reportQuery.error} onRetry={reportQuery.refetch} emptyMessage={t('pdnEmptyBody')} />,
-          <ExportMenu rows={() => report ? productionReportCsvRows(report) : []} filename="laporan-perakitan" title={t('pdnReportTitle')} withTotal={false} disabled={!report?.orders.length} />,
+          <ExportMenu rows={() => report ? productionReportCsvRows(report) : []} filename="laporan-produksi" title={t('pdnReportTitle')} withTotal={false} disabled={!report?.orders.length} />,
         )}
         {card(t('pdnReportComponents'),
           <DataTable columns={componentColumns as never[]} data={(report?.components ?? []) as never[]} loading={reportQuery.isLoading} emptyMessage={t('pdnEmptyBody')} />,

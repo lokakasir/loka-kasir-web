@@ -43,7 +43,7 @@ vi.mock('@/lib/axios', () => {
         produced_at: '2026-10-30T01:00:00Z', cost_before: 3000, cost_after: 3950, created_by_name: 'Budi', created_at: '2026-10-30T01:00:00Z',
         voided_at: null, voided_by_name: null, void_reason: null, item_count: 2 }
       const voided = { ...order, id: 'pr2', number: 'PRD/2610/0002', status: 'voided', void_reason: 'Salah jumlah', voided_at: '2026-10-30T02:00:00Z', voided_by_name: 'Rina' }
-      const summary = { orders: 1, voided: 1, qty_output: 20, total_cost: 88500 }
+      const summary = { orders: 3, voided: 1, qty_output: 20, semi_finished_orders: 2, total_cost: 88500 }
       if (url.startsWith('/production/report')) return { status: true, data: {
         from: '2026-10-01', to: '2026-10-31', summary, orders: [order, voided],
         products: [{ product_id: 'p1', variant_id: null, product_name: 'Roti Tawar', variant_name: null, orders: 1, qty_output: 20, total_cost: 88500, avg_cost: 4425 }],
@@ -620,11 +620,13 @@ describe('smoke halaman baru', () => {
     expect(text).toContain('Roti Tawar')
     expect(text).toContain(t('pdnVoidedBadge'))
     expect(text).toContain(t('pdnCreate'))
+    expect(text).toContain(t('pdnStatSemi', { count: 2 }))
   })
   it('ProductionReportPage: per barang jadi dan komponen terpakai', async () => {
     await render(<ProductionReportPage />)
     const text = document.body.textContent ?? ''
     expect(text).toContain(t('pdnReportByProduct'))
+    expect(text).toContain(t('pdnStatSemi', { count: 2 }))
     expect(text).toContain('Tepung Terigu')
     expect(text).toContain('PRD/2610/0002')
   })

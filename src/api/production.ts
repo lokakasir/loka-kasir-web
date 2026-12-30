@@ -54,7 +54,10 @@ export interface ProductionOrder {
 export interface ProductionSummary {
   orders: number
   voided: number
+  /** Hanya barang jadi; bahan setengah jadi (mL, gram) tidak dijumlahkan. */
   qty_output: number
+  /** Produksi yang hasilnya bahan setengah jadi. Kosong dari service lama. */
+  semi_finished_orders?: number
   total_cost: number
 }
 

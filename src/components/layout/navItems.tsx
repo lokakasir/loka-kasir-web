@@ -682,7 +682,7 @@ export const NAV_ITEMS: NavItem[] = [
     descriptionKey: 'navDeadStockDesc',
     keywords: ['tidak laku', 'mandek', 'dead stock', 'stok lama', 'modal tertahan'],
   },
-  // Laporan Perakitan memperlihatkan biaya produksi: server menerima
+  // Laporan Produksi memperlihatkan biaya produksi: server menerima
   // inventory.hpp, inventory.edit, atau reports.financial.
   {
     group: 'reports',
