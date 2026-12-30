@@ -1338,6 +1338,8 @@ export interface ProductBOM {
   product_id: string
   ingredients: ProductIngredient[]
   total_base_hpp: number
+  /** Hanya varian dan bahan yang takarannya berbeda dari ingredients. */
+  variants?: { variant_id: string; variant_name: string; ingredients: ProductIngredient[] }[]
 }
 
 // ─── Business OPEX ──────────────────────────────────────────────────────────

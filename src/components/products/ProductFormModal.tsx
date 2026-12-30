@@ -6,7 +6,7 @@ import Form from '@/components/ui/Form'
  * Mendukung: varian matrix builder, harga per outlet, stok per outlet, resep BOM.
  */
 import { useState, useRef, useEffect, useId } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, AddPhoto as ImagePlus, X, Refresh as RefreshCw, Plus, ChevronDown, ChevronUp, Layers } from '@/components/icons/loka'
 import toast from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
@@ -28,7 +28,7 @@ import { hasServiceQueue } from '@/lib/serviceQueue'
 import { DRUG_CLASSES, drugClassAccent, drugClassRequiresPrescription } from '@/lib/constants'
 import { useAuthStore } from '@/store/authStore'
 import type { Product, Category, Brand, Unit, Tax, Outlet, StaffCommissionType } from '@/types'
-import BOMSection from '@/components/products/BOMSection'
+import IngredientEditor from '@/components/products/IngredientEditor'
 import PriceTierRows from '@/components/products/PriceTierRows'
 import { rowsToTiers, tierRowsError, tiersToRows, type TierRow } from '@/lib/priceTiers'
 import PriceOptionRows from '@/components/products/PriceOptionRows'
@@ -37,7 +37,8 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { t } from '@/lib/i18n'
 import { getSuppliers } from '@/api/suppliers'
 import { getOutletStockOne } from '@/api/stock'
-import { getProductBOM } from '@/api/productIngredients'
+import { getProductBOM, syncProductBOM } from '@/api/productIngredients'
+import { ingredientPayload, ingredientsValid, recipeDrafts, variantPayload, type IngredientDraft } from '@/lib/optionIngredients'
 import { useOutletStore } from '@/store/outletStore'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -261,6 +262,7 @@ export default function ProductFormModal({
   businessId, categories, brands, units, taxes, outlets,
 }: Props) {
   const fieldId = useId()
+  const qc = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -320,14 +322,20 @@ export default function ProductFormModal({
   const [barcodes, setBarcodes] = useState<string[]>([])
   const [trackStock, setTrackStock] = useState(false)
   const menuStockCounted = hasVariant ? variantRows.some(r => r.track_stock) : trackStock
-  // Kunci yang sama dengan BOMSection, jadi tidak menambah permintaan.
-  const { data: hasRecipe = false } = useQuery({
+  const recipe = useQuery({
     queryKey: ['product-bom', editProduct?.id],
     queryFn: () => getProductBOM(editProduct!.id),
     enabled: !!editProduct && tab === 4,
     refetchOnWindowFocus: false,
-    select: res => res.data.data.ingredients.length > 0,
+    select: res => recipeDrafts(res.data.data),
   })
+  /** Bahan yang sudah diubah di formulir ini. null = belum disentuh, tidak dikirim. */
+  const [recipeEdit, setRecipeEdit] = useState<IngredientDraft[] | null>(null)
+  const [recipeErrors, setRecipeErrors] = useState(false)
+  /** Produknya tersimpan tetapi bahannya gagal: yang diulang hanya bahannya. */
+  const [recipeRetry, setRecipeRetry] = useState<{ id: string; message: string } | null>(null)
+  const recipeRows = recipeEdit ?? recipe.data ?? []
+  const recipeVariants = hasVariant ? variantRows.filter(r => r.name.trim()).map(r => ({ id: r.id, name: r.name.trim() })) : []
   const [globalInitialStock, setGlobalInitialStock] = useState('')
   const [globalMinStock, setGlobalMinStock] = useState('')
   const [perOutletStock, setPerOutletStock] = useState(false)
@@ -577,6 +585,7 @@ export default function ProductFormModal({
     // setelah menyunting obat keras mewarisi golongan & satuan belinya.
     setDrugClass(''); setActiveIngredient(''); setBpomRegistration('')
     setPurchaseUnitId(''); setUnitsPerPurchase('')
+    setRecipeEdit(null); setRecipeErrors(false); setRecipeRetry(null)
     setSelectedOutletIds(outlets.map(o => o.id))
   }
 
@@ -648,6 +657,32 @@ export default function ProductFormModal({
     setOutletPrices(prev => prev.map((r, j) => j === i ? { ...r, [field]: val } : r))
   }
 
+  // ── Bahan ─────────────────────────────────────────────────────────────
+  /** Menyimpan bahan setelah produknya ada. false = gagal, tampilkan pilihan coba lagi. */
+  async function saveRecipe(id: string) {
+    if (!recipeEdit) return true
+    try {
+      await syncProductBOM(id, ingredientPayload(recipeEdit), variantPayload(recipeEdit, recipeVariants))
+      qc.invalidateQueries({ queryKey: ['product-bom', id] })
+      // Resep menentukan HPP bahan — saran harga dihitung dari situ.
+      qc.invalidateQueries({ queryKey: ['pricing-suggestions'] })
+      return true
+    } catch (err) {
+      setRecipeRetry({ id, message: getErrorMessage(err) })
+      return false
+    }
+  }
+
+  async function retryRecipe() {
+    if (!recipeRetry) return
+    setLoading(true)
+    const saved = await saveRecipe(recipeRetry.id)
+    setLoading(false)
+    if (saved) { toast.success(t('ingredientSaved')); finish() }
+  }
+
+  function finish() { onSuccess(); handleClose() }
+
   // ── Submit ────────────────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -666,6 +701,9 @@ export default function ProductFormModal({
     const normalizedVariantNames = variantRows.map(row => row.name.trim().toLocaleLowerCase())
     if (new Set(normalizedVariantNames).size !== normalizedVariantNames.length) {
       toast.error(t('productVariantNameDuplicate')); setTab(0); return
+    }
+    if (recipeEdit && !ingredientsValid(recipeEdit, recipeVariants)) {
+      setRecipeErrors(true); toast.error(t('ingredientQtyInvalid')); setTab(4); return
     }
     const tierError = hasVariant
       ? variantRows.map(r => tierRowsError(r.price_tiers, r.sell_price, false)).find(Boolean)
@@ -813,6 +851,7 @@ export default function ProductFormModal({
         if (before.join() !== modifierGroupIds.join()) {
           await setProductModifierGroups(editProduct.id, modifierGroupIds)
         }
+        if (!await saveRecipe(editProduct.id)) return
         toast.success(t('productUpdated'))
       } else {
         const payload: CreateProductPayload = {
@@ -865,10 +904,10 @@ export default function ProductFormModal({
         if (createdId && modifierGroupIds.length > 0) {
           await setProductModifierGroups(createdId, modifierGroupIds)
         }
+        if (createdId && !await saveRecipe(createdId)) return
         toast.success(t('productAdded'))
       }
-      onSuccess()
-      handleClose()
+      finish()
     } catch (err) {
       toast.error(getErrorMessage(err))
     } finally {
@@ -882,14 +921,30 @@ export default function ProductFormModal({
     <>
     <Modal
       open={open}
-      onClose={handleClose}
+      onClose={recipeRetry ? finish : handleClose}
       title={editProduct ? t('productEdit') : t('productAdd')}
       size="lg"
       // Saat crop modal (sibling di luar konten dialog) terbuka, jangan tutup
       // modal produk karena klik di dalam crop dianggap "interaksi di luar".
       onInteractOutside={(e) => { if (cropSrc || extrasEditorOpen) e.preventDefault() }}
     >
-      <Form onSubmit={handleSubmit}>
+      {recipeRetry && (
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <p className="font-semibold text-foreground">{t('ingredientNotSavedTitle')}</p>
+            <p className="text-sm text-muted-foreground">{t('ingredientNotSavedBody', { reason: recipeRetry.message })}</p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={finish} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold text-muted-foreground transition hover:bg-muted">
+              {t('ingredientSkip')}
+            </button>
+            <button type="button" onClick={retryRecipe} disabled={loading} className="min-h-11 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60">
+              {loading ? t('saving') : t('actionRetry')}
+            </button>
+          </div>
+        </div>
+      )}
+      <Form onSubmit={handleSubmit} className={recipeRetry ? 'hidden' : undefined}>
         <TabBar tabs={TAB_KEYS.map((k) => t(k))} active={tab} onChange={setTab} />
 
         {/* ── Tab 0: Info Produk ─────────────────────────────────────────── */}
@@ -1441,7 +1496,7 @@ export default function ProductFormModal({
                 hint={stockProduced ? t('pdnStockModeOnHint') : t('pdnStockModeOffHint')}
               />
             )}
-            {!isWeightBased && !stockProduced && menuStockCounted && hasRecipe && (
+            {!isWeightBased && !stockProduced && menuStockCounted && recipeRows.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
                 <AlertTriangle size={16} className="shrink-0" />
                 <p className="min-w-0 flex-1 basis-56">{t('pdnStockCountedWarn')}</p>
@@ -1451,13 +1506,10 @@ export default function ProductFormModal({
                 </button>
               </div>
             )}
-            {editProduct ? (
-              <BOMSection productId={editProduct.id} />
-            ) : (
-              <div className="py-8 text-center text-sm text-muted-foreground bg-muted rounded-lg border border-dashed border-border">
-                {t('productSaveBeforeRecipe')}
-              </div>
-            )}
+            {recipe.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">{t('loading')}</p>
+              : recipe.error ? <p className="py-6 text-center text-sm text-destructive">{getErrorMessage(recipe.error)}</p>
+              : <IngredientEditor rows={recipeRows} onChange={setRecipeEdit} variants={recipeVariants}
+                  hint={t('ingredientHint')} showTotal showErrors={recipeErrors} />}
           </div>
         )}
 
@@ -1645,12 +1697,13 @@ export default function ProductFormModal({
             </button>
           )}
           <div className="hidden sm:block flex-1" />
-          {tab < TAB_KEYS.length - 1 ? (
+          {tab < TAB_KEYS.length - 1 && (
             <button type="button" onClick={() => setTab(t => t + 1)}
-              className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl transition ${editProduct ? 'border border-border text-muted-foreground hover:bg-muted' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
               {t('actionNextStep')} <ChevronUp size={14} className="rotate-90" />
             </button>
-          ) : (
+          )}
+          {(editProduct || tab === TAB_KEYS.length - 1) && (
             <>
               <button type="button" onClick={handleClose}
                 className="px-4 py-2.5 border border-border text-muted-foreground text-sm font-semibold rounded-xl hover:bg-muted transition">

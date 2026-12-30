@@ -1,7 +1,7 @@
 import Form from '@/components/ui/Form'
 import { useMemo, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, X } from '@/components/icons/loka'
+import { ArrowDown, ArrowUp, Plus, X } from '@/components/icons/loka'
 import toast from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import {
@@ -9,7 +9,7 @@ import {
   type ModifierGroupPayload,
 } from '@/api/products'
 import type { ModifierGroup, ModifierSelectType } from '@/types'
-import OptionIngredients from '@/components/products/OptionIngredients'
+import IngredientEditor from '@/components/products/IngredientEditor'
 import { ingredientDrafts, ingredientPayload, ingredientsCost, ingredientsValid, type IngredientDraft } from '@/lib/optionIngredients'
 import { cn, formatCurrency, getErrorMessage } from '@/lib/utils'
 import { t } from '@/lib/i18n'
@@ -17,13 +17,13 @@ import { t } from '@/lib/i18n'
 // rowKey: kunci React yang tetap saat baris dipindah (id server belum ada untuk pilihan baru).
 interface OptionDraft {
   rowKey: string; id?: string; name: string; price: string; cost: string; is_available: boolean
-  ingredients: IngredientDraft[]; ingredientsTouched: boolean; ingredientsOpen: boolean
+  ingredients: IngredientDraft[]; ingredientsTouched: boolean
 }
 
 let rowSeq = 0
 const nextRowKey = () => `row-${++rowSeq}`
 
-const emptyOption = (): OptionDraft => ({ rowKey: nextRowKey(), name: '', price: '', cost: '', is_available: true, ingredients: [], ingredientsTouched: false, ingredientsOpen: false })
+const emptyOption = (): OptionDraft => ({ rowKey: nextRowKey(), name: '', price: '', cost: '', is_available: true, ingredients: [], ingredientsTouched: false })
 
 /**
  * Lembar buat/ubah satu grup ekstra. Dipakai halaman Ekstra dan tab Ekstra di
@@ -60,10 +60,11 @@ function EditorBody({ group, showProducts = true, onClose, onSaved }: EditorProp
   const [maxSelect, setMaxSelect] = useState(group?.max_select ? String(group.max_select) : '')
   const [options, setOptions] = useState<OptionDraft[]>(() => group?.options.length
     ? group.options.map((o) => ({ rowKey: o.id, id: o.id, name: o.name, price: String(o.price), cost: o.cost ? String(o.cost) : '', is_available: o.is_available,
-      ingredients: ingredientDrafts(o), ingredientsTouched: false, ingredientsOpen: false }))
+      ingredients: ingredientDrafts(o), ingredientsTouched: false }))
     : [emptyOption()])
   const [productIds, setProductIds] = useState<Set<string>>(() => new Set(group?.product_ids ?? []))
   const [search, setSearch] = useState('')
+  const [showErrors, setShowErrors] = useState(false)
 
   const products = useQuery({
     queryKey: ['modifier-group-products'],
@@ -110,7 +111,7 @@ function EditorBody({ group, showProducts = true, onClose, onSaved }: EditorProp
     if (body.options.length === 0) { toast.error(t('extraNeedOption')); return }
     const incomplete = options.find((o) => o.name.trim() && !ingredientsValid(o.ingredients))
     if (incomplete) {
-      setOptions((prev) => prev.map((o) => (o.rowKey === incomplete.rowKey ? { ...o, ingredientsOpen: true } : o)))
+      setShowErrors(true)
       toast.error(t('extraIngredientQtyInvalid', { name: incomplete.name.trim() }))
       return
     }
@@ -174,12 +175,13 @@ function EditorBody({ group, showProducts = true, onClose, onSaved }: EditorProp
 
       <div>
         <p id={`${fieldId}-pilihan`} className="block text-sm font-medium text-foreground mb-2">{t('extraOptions')}</p>
+        <p className="mb-2 text-xs text-muted-foreground">{t('extraIngredientsHint')}</p>
         <div role="group" aria-labelledby={`${fieldId}-pilihan`} className="space-y-2">
           {options.map((o, i) => (
-            <div key={o.rowKey} className="rounded-xl border border-border p-2 space-y-2">
+            <div key={o.rowKey} className="rounded-xl border border-border p-3 space-y-3">
             <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <input value={o.name} onChange={(e) => setOption(i, { name: e.target.value })} aria-label={`${t('extraOptionName')} ${i + 1}`} placeholder={t('extraOptionName')} maxLength={100} className={cn(inputCls, 'min-w-0 flex-1 basis-full sm:basis-0')} />
-              <input type="number" min={0} inputMode="numeric" value={o.price} onChange={(e) => setOption(i, { price: e.target.value })} aria-label={`${t('extraOptionPrice')} ${i + 1}`} placeholder={t('extraOptionPrice')} className={cn(inputCls, 'w-32 shrink-0')} />
+              <input type="number" min={0} inputMode="numeric" value={o.price} onChange={(e) => setOption(i, { price: e.target.value })} aria-label={`${t('extraOptionPrice')} ${i + 1}`} placeholder={t('extraOptionPrice')} className={cn(inputCls, 'min-w-0 flex-1 sm:w-40 sm:flex-none')} />
               <label className="hidden sm:flex items-center gap-1 text-xs text-muted-foreground shrink-0" title={t('extraOptionAvailable')}>
                 <input type="checkbox" checked={o.is_available} onChange={(e) => setOption(i, { is_available: e.target.checked })} className="rounded" />
                 {t('extraOptionAvailable')}
@@ -202,11 +204,7 @@ function EditorBody({ group, showProducts = true, onClose, onSaved }: EditorProp
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button type="button" aria-expanded={o.ingredientsOpen} onClick={() => setOption(i, { ingredientsOpen: !o.ingredientsOpen })}
-                className="flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">
-                {o.ingredientsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                {o.ingredients.length > 0 ? t('extraIngredientsCount', { count: o.ingredients.length }) : t('extraIngredients')}
-              </button>
+              <span className="text-sm font-medium text-foreground">{t('extraIngredients')}</span>
               {ingredientsCost(o.ingredients) > 0 ? (
                 <span className="text-sm text-muted-foreground">{t('extraCostFromIngredients', { cost: formatCurrency(ingredientsCost(o.ingredients)) })}</span>
               ) : (
@@ -216,9 +214,7 @@ function EditorBody({ group, showProducts = true, onClose, onSaved }: EditorProp
                 </label>
               )}
             </div>
-            {o.ingredientsOpen && (
-              <OptionIngredients rows={o.ingredients} onChange={(ingredients) => setOption(i, { ingredients, ingredientsTouched: true })} />
-            )}
+            <IngredientEditor rows={o.ingredients} showErrors={showErrors} onChange={(ingredients) => setOption(i, { ingredients, ingredientsTouched: true })} />
             </div>
           ))}
         </div>
