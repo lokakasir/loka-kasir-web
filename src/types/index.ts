@@ -406,7 +406,16 @@ export interface ModifierGroupOption {
   id: string
   name: string
   price: number
+  cost?: number
   is_available: boolean
+  /** Bahan baku per satu pilihan; stoknya berkurang saat terjual. */
+  ingredients?: ModifierOptionIngredient[]
+}
+
+export interface ModifierOptionIngredient {
+  raw_material_id: string
+  quantity: number
+  raw_material: { id: string; name: string; avg_cost: number; unit: { name: string; alias: string } | null }
 }
 
 /** Grup ekstra milik bisnis, dipasang ke banyak produk sekaligus. */

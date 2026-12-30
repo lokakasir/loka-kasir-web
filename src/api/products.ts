@@ -330,7 +330,8 @@ export interface ModifierGroupPayload {
   select_type: ModifierSelectType
   is_required: boolean
   max_select: number | null
-  options: { id?: string; name: string; price: number; is_available: boolean }[]
+  /** ingredients hanya dikirim bila diubah: tanpa itu bahan tersimpan dibiarkan. */
+  options: { id?: string; name: string; price: number; cost: number; is_available: boolean; ingredients?: { raw_material_id: string; quantity: number }[] }[]
   product_ids: string[]
 }
 
