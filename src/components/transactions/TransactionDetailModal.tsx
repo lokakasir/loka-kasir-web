@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Utensils, CreditCard, Replay as RotateCcw, XCircle, Trash as Trash2 } from '@/components/icons/loka'
+import { Utensils, CreditCard, Pin, Replay as RotateCcw, XCircle, Trash as Trash2 } from '@/components/icons/loka'
 import Modal from '@/components/ui/Modal'
 import Badge from '@/components/ui/Badge'
 import { getTransactionById } from '@/api/transactions'
@@ -7,6 +7,7 @@ import PreOrderPanel from '@/components/transactions/PreOrderPanel'
 import type { Transaction, TransactionItem, KitchenStatus } from '@/types'
 import { formatCurrency, formatDateTime, modifierLabel, transactionProfit } from '@/lib/utils'
 import { formatStockQuantity, formatQuantity } from '@/lib/money'
+import { mapUrl } from '@/lib/geoPoint'
 import { usePermissions, PERMS } from '@/hooks/usePermissions'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
@@ -143,6 +144,20 @@ export default function TransactionDetailModal({
               </div>
             ))}
           </div>
+
+          {tx.delivery && (
+            <div className="bg-muted rounded-xl p-3 text-sm">
+              <p className="text-xs text-muted-foreground mb-1">
+                {t('dlvTo')}{tx.delivery.distance_km != null && ` · ${t('dlvDistance', { km: formatQuantity(tx.delivery.distance_km) })}`}
+              </p>
+              <p className="font-medium break-words">{tx.delivery.address}</p>
+              {tx.delivery.lat != null && tx.delivery.lng != null && (
+                <a href={mapUrl({ lat: tx.delivery.lat, lng: tx.delivery.lng })} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400">
+                  <Pin size={14} /> {t('dlvOpenMap')}
+                </a>
+              )}
+            </div>
+          )}
 
           {tx.notes?.trim() && (
             <div className="bg-muted rounded-xl p-3 text-sm">

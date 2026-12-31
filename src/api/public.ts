@@ -46,6 +46,23 @@ export interface PublicMenu {
   charges?: PublicMenuCharges | null
   /** Sama, untuk bawa pulang (hanya link pesan online). */
   takeaway_charges?: PublicMenuCharges | null
+  /** Terisi bila toko melayani pesan antar. */
+  delivery?: PublicDeliveryInfo | null
+  delivery_charges?: PublicMenuCharges | null
+}
+
+export interface PublicDeliveryInfo {
+  /** "flat" = ongkir sama ke mana pun, "distance" = dihitung dari titik pembeli. */
+  fee_mode: 'flat' | 'distance'
+  /** Ongkir tetap, atau ongkir terendah pada mode jarak. */
+  fee: number
+  /** Jarak antar terjauh; kosong = tanpa batas. */
+  max_km?: number
+}
+
+export interface DeliveryQuote {
+  fee: number
+  distance_km?: number
 }
 
 /** Tambahan di atas harga menu: pajak (%) dan biaya layanan (% atau Rp). */
@@ -198,6 +215,7 @@ export interface PublicOrderResult {
   payment_claimed_at?: string | null
   /** Wajib dibayar QRIS sebelum sampai ke kasir. */
   requires_prepayment?: boolean
+  delivery?: { address: string; distance_km?: number; fee: number } | null
 }
 
 /** Tagihan QRIS pesanan bawa pulang. */
@@ -232,7 +250,9 @@ export const createPublicOrder = (token: string, payload: SelfOrderPayload) =>
 export interface PickupOrderPayload {
   customer_name: string
   customer_phone: string
-  service_type: 'pickup' | 'dine_in'
+  service_type: 'pickup' | 'dine_in' | 'delivery'
+  /** Tujuan pesanan antar. fee = ongkir yang dilihat pembeli. */
+  delivery?: { address: string; lat?: number; lng?: number; fee: number }
   /** Makan di tempat, dibayar di kasir (bila outlet mengizinkan). */
   pay_at_counter?: boolean
   pay_with?: 'deposit'
@@ -246,6 +266,9 @@ export const getStoreMenu = (token: string) =>
 
 export const createStoreOrder = (token: string, payload: PickupOrderPayload) =>
   publicApi.post<ApiResponse<PublicOrderResult>>(`/public/store/${token}/order`, payload)
+
+export const quoteDelivery = (token: string, point: { lat: number; lng: number }) =>
+  publicApi.post<ApiResponse<DeliveryQuote>>(`/public/store/${token}/delivery-quote`, point)
 
 /** Apakah nomor HP pembeli terdaftar sebagai member toko ini (QR meja / pesan online). */
 export const checkTableMember = (token: string, phone: string) =>

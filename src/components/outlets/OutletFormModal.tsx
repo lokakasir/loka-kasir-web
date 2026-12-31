@@ -1,7 +1,7 @@
 import NumericInput from '@/components/ui/NumericInput'
 import Form from '@/components/ui/Form'
 import { useState, useEffect, useId } from 'react'
-import { useQueryClient, useMutation } from '@tanstack/react-query'
+import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import Switch from '@/components/ui/Switch'
@@ -21,6 +21,9 @@ import { t } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
 import { formatMoney } from '@/lib/money'
 import { BILL_PREFIX_MAX, billNumberExample } from '@/lib/billNumber'
+import { parsePoint, formatPoint } from '@/lib/geoPoint'
+import { getAttendanceSettings, saveAttendanceSettings } from '@/api/storeSettings'
+import OnlineDeliverySettings from './OnlineDeliverySettings'
 
 type FormState = {
   name: string
@@ -37,6 +40,12 @@ type FormState = {
   prepay_dine_in: boolean
   online_pay_at_counter: boolean
   online_pay_at_counter_max: number
+  online_delivery_enabled: boolean
+  online_delivery_fee_mode: 'flat' | 'distance'
+  online_delivery_fee: number
+  online_delivery_base_km: number
+  online_delivery_per_km: number
+  online_delivery_max_km: number
   qr_deposit_pay_enabled: boolean
   qr_deposit_min_remaining: number
   qr_deposit_max_per_tx: number
@@ -81,6 +90,7 @@ const emptyForm: FormState = {
   name: '', address: '', phone: '', is_active: true,
   has_table: false, has_kitchen: false, require_pin_for_void: false, require_pin_for_open_shift: true, require_order_confirmation: false, self_order_enabled: false, online_order_enabled: false,
   prepay_dine_in: false, online_pay_at_counter: false, online_pay_at_counter_max: 0,
+  online_delivery_enabled: false, online_delivery_fee_mode: 'flat', online_delivery_fee: 0, online_delivery_base_km: 0, online_delivery_per_km: 0, online_delivery_max_km: 0,
   qr_deposit_pay_enabled: false, qr_deposit_min_remaining: 0, qr_deposit_max_per_tx: 0,
   header_text: '', footer_text: '', show_logo: false, show_tax_percentage: false,
   paper_size: '58mm', show_social_media: false, instagram_handle: '',
@@ -121,11 +131,30 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
   const [qrisImageUrl, setQrisImageUrl] = useState<string | null>(null)
   const [onlineOrderUrl, setOnlineOrderUrl] = useState<string | null>(null)
   const [qrisUploading, setQrisUploading] = useState(false)
+  // Titik outlet disimpan bersama data absensi; di sini hanya dipakai sebagai
+  // pangkal hitungan ongkir. null = belum disentuh, pakai yang tersimpan.
+  const [pointDraft, setPointDraft] = useState<string | null>(null)
+  const needsPoint = open && form.online_order_enabled && form.online_delivery_enabled && form.online_delivery_fee_mode === 'distance'
+  const { data: pointSettings } = useQuery({ queryKey: ['attendance-settings'], queryFn: getAttendanceSettings, enabled: needsPoint && isEdit })
+  const savedOutlet = pointSettings?.outlets.find((o) => o.id === outlet?.id)
+  const savedPoint = savedOutlet?.lat != null && savedOutlet.lng != null ? formatPoint({ lat: savedOutlet.lat, lng: savedOutlet.lng }) : ''
+  const pointText = pointDraft ?? savedPoint
+
+  const savePoint = async (outletId: string) => {
+    const point = parsePoint(pointText)
+    if (!needsPoint || !point || pointText === savedPoint) return
+    // Saklar dan radius absensi dikirim ulang apa adanya: servernya menulis
+    // keduanya setiap kali titik outlet disimpan.
+    const current = await getAttendanceSettings()
+    await saveAttendanceSettings({ geofence_enabled: current.geofence_enabled, radius_meters: current.radius_meters, outlet_id: outletId, lat: point.lat, lng: point.lng })
+    await qc.invalidateQueries({ queryKey: ['attendance-settings'] })
+  }
 
   useEffect(() => {
     if (!open) return
     setForm(baseForm) // eslint-disable-line react-hooks/set-state-in-effect
     setOnlineOrderUrl(null)
+    setPointDraft(null)
     if (!outlet) return
     getOutletConfig(outlet.id)
       .then(({ data }) => {
@@ -143,6 +172,12 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
           prepay_dine_in: c.prepay_dine_in ?? false,
           online_pay_at_counter: c.online_pay_at_counter ?? false,
           online_pay_at_counter_max: c.online_pay_at_counter_max ?? 0,
+          online_delivery_enabled: c.online_delivery_enabled ?? false,
+          online_delivery_fee_mode: c.online_delivery_fee_mode ?? 'flat',
+          online_delivery_fee: c.online_delivery_fee ?? 0,
+          online_delivery_base_km: c.online_delivery_base_km ?? 0,
+          online_delivery_per_km: c.online_delivery_per_km ?? 0,
+          online_delivery_max_km: c.online_delivery_max_km ?? 0,
           qr_deposit_pay_enabled: c.qr_deposit_pay_enabled ?? false,
           qr_deposit_min_remaining: c.qr_deposit_min_remaining ?? 0,
           qr_deposit_max_per_tx: c.qr_deposit_max_per_tx ?? 0,
@@ -194,6 +229,12 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
     prepay_dine_in: form.prepay_dine_in,
     online_pay_at_counter: form.online_pay_at_counter,
     online_pay_at_counter_max: form.online_pay_at_counter_max,
+    online_delivery_enabled: form.online_delivery_enabled,
+    online_delivery_fee_mode: form.online_delivery_fee_mode,
+    online_delivery_fee: form.online_delivery_fee,
+    online_delivery_base_km: form.online_delivery_base_km,
+    online_delivery_per_km: form.online_delivery_per_km,
+    online_delivery_max_km: form.online_delivery_max_km,
     qr_deposit_pay_enabled: form.qr_deposit_pay_enabled,
     qr_deposit_min_remaining: form.qr_deposit_min_remaining,
     qr_deposit_max_per_tx: form.qr_deposit_max_per_tx,
@@ -245,6 +286,7 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
       })
       const newOutletId = res.data.data.id
       await upsertOutletConfig(newOutletId, buildConfigPayload(newOutletId))
+      await savePoint(newOutletId)
     },
     onSuccess: () => {
       toast.success(t('outletCreated'))
@@ -265,6 +307,7 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
         is_active: form.is_active,
       })
       await upsertOutletConfig(outlet!.id, buildConfigPayload(outlet!.id))
+      await savePoint(outlet!.id)
     },
     onSuccess: () => {
       toast.success(t('outletUpdated'))
@@ -512,6 +555,21 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
                     />
                     <p className="text-xs text-muted-foreground mt-1">{t('payAtCounterMaxHint')}</p>
                   </div>
+                )}
+                <SwitchRow
+                  label={t('dlvSetTitle')}
+                  desc={t('dlvSetDesc')}
+                  checked={form.online_delivery_enabled}
+                  onChange={(v) => setForm({ ...form, online_delivery_enabled: v })}
+                />
+                {form.online_delivery_enabled && (
+                  <OnlineDeliverySettings
+                    value={form}
+                    onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                    qrisReady={qrisReady}
+                    pointText={pointText}
+                    onPointText={setPointDraft}
+                  />
                 )}
                 <div className="rounded-lg bg-muted px-3 py-2">
                   <p className="text-xs font-medium text-foreground">{t('onlineOrderLink')}</p>

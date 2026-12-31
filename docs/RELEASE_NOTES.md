@@ -1,3 +1,15 @@
+# Pesan antar di link pesan online — (belum dirilis)
+
+Memerlukan backend **1.27.0**; sejalan dengan aplikasi **1.74.0**. Deploy web
+**sesudah** service.
+
+- Link pesan online: pilihan "Diantar" dengan alamat, titik lokasi, dan ongkir di
+  ringkasan. Titik diambil dari lokasi HP atau ditempel dari Google Maps.
+- Status pesanan menampilkan alamat antar dan langkah "Dikirim".
+- Pengaturan outlet: "Layani pesan antar", tarif tetap atau menurut jarak, jarak
+  terjauh, dan titik outlet.
+- Detail transaksi menampilkan alamat antar dan tautan petanya.
+
 # Jadwal kelas mundur & paket bervarian — (belum dirilis)
 
 Memerlukan backend **1.24.0**; sejalan dengan aplikasi **1.71.5+17105**. Deploy

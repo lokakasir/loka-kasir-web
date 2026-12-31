@@ -41,6 +41,12 @@ export const upsertOutletConfig = (outletId: string, data: {
   prepay_dine_in?: boolean
   online_pay_at_counter?: boolean
   online_pay_at_counter_max?: number
+  online_delivery_enabled?: boolean
+  online_delivery_fee_mode?: 'flat' | 'distance'
+  online_delivery_fee?: number
+  online_delivery_base_km?: number
+  online_delivery_per_km?: number
+  online_delivery_max_km?: number
   qr_deposit_pay_enabled?: boolean
   qr_deposit_min_remaining?: number
   qr_deposit_max_per_tx?: number

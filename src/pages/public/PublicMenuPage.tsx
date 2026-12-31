@@ -32,6 +32,7 @@ import {
   type PublicOrderResult,
   type SelfOrderItem,
   checkStoreMember,
+  quoteDelivery,
   checkTableMember,
 } from '@/api/public'
 import type { PriceTier, Product } from '@/types'
@@ -47,7 +48,10 @@ import { memberPerks, memberPriceBelow, productPrice, variantPrice, type MemberP
 import RentalCard, { type RentalDraft } from './RentalCard'
 import { PromoBanners, PromoPopup } from './MenuPromo'
 import DepositPayForm from './DepositPay'
+import DeliveryFields from './DeliveryFields'
+import { addressComplete, loadDelivery, saveDelivery, DELIVERY_ADDRESS_ID, DELIVERY_POINT_ID, type DeliveryErrors, type DeliveryFeeState, type ServiceType } from './delivery'
 import { publicErrorText } from './publicErrors'
+import type { GeoPoint } from '@/lib/geoPoint'
 import { formatQuantity, activeMoney } from '@/lib/money'
 import { AnimatePresence, LazyMotion, LayoutGroup, MotionConfig, useAnimate, useDragControls, useMotionValue, useTransform } from 'motion/react'
 import * as m from 'motion/react-m'
@@ -140,7 +144,12 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
   // perlu mengetik ulang.
   const [customerName, setCustomerName] = useState(() => loadContact().name)
   const [customerPhone, setCustomerPhone] = useState(() => loadContact().phone)
-  const [serviceType, setServiceType] = useState<'pickup' | 'dine_in'>('pickup')
+  const [serviceType, setServiceType] = useState<ServiceType>('pickup')
+  const [deliveryAddress, setDeliveryAddress] = useState(() => loadDelivery().address)
+  const [deliveryPoint, setDeliveryPoint] = useState<GeoPoint | null>(() => loadDelivery().point)
+  // Galat baru ditampilkan setelah isian ditinggalkan atau pesanan dikirim.
+  const [addressTouched, setAddressTouched] = useState(false)
+  const [pointTouched, setPointTouched] = useState(false)
   // Cara bayar makan di tempat: QRIS, Saldo Member, atau di kasir.
   const [dineInPay, setDineInPay] = useState<DineInPay>('qris')
   const [depositOrderId, setDepositOrderId] = useState<string | null>(null)
@@ -158,7 +167,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
   const [openedAt] = useState(() => Date.now())
   // Jenis pesanan yang dikirim — dipegang sendiri supaya halaman bayar tidak
   // bergantung pada data status yang belum dimuat atau tidak lengkap.
-  const [placedService, setPlacedService] = useState<'pickup' | 'dine_in'>('dine_in')
+  const [placedService, setPlacedService] = useState<ServiceType>('dine_in')
   // Pesanan terkirim yang wajib dibayar di depan — bawa pulang, atau makan
   // di tempat di outlet yang menyalakan "bayar di depan".
   const [placedPrepay, setPlacedPrepay] = useState(false)
@@ -190,7 +199,31 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
   // Bawa pulang dibayar QRIS di muka; toko tanpa QRIS hanya melayani makan
   // di tempat.
   const pickupAvailable = pickup && !!menu?.pickup_payment
-  const effectiveService = pickupAvailable && !dineInOnly ? serviceType : 'dine_in'
+  const deliveryInfo = pickupAvailable && !dineInOnly ? menu?.delivery ?? null : null
+  const effectiveService: ServiceType = !pickupAvailable || dineInOnly
+    ? 'dine_in'
+    : serviceType === 'delivery' && !deliveryInfo ? 'pickup' : serviceType
+  const delivering = effectiveService === 'delivery'
+  const feeByDistance = deliveryInfo?.fee_mode === 'distance'
+  const quoteQuery = useQuery({
+    queryKey: ['delivery-quote', token, deliveryPoint?.lat, deliveryPoint?.lng],
+    queryFn: async () => (await quoteDelivery(token, deliveryPoint!)).data.data,
+    enabled: delivering && feeByDistance && !!deliveryPoint,
+    retry: false,
+  })
+  const quote = feeByDistance && deliveryPoint && !quoteQuery.isError ? quoteQuery.data : undefined
+  const deliveryFee: DeliveryFeeState | null = !delivering ? null : {
+    fee: feeByDistance ? quote?.fee ?? null : deliveryInfo!.fee,
+    distanceKm: quote?.distance_km ?? null,
+    loading: feeByDistance && !!deliveryPoint && quoteQuery.isFetching,
+    failed: feeByDistance && !!deliveryPoint && quoteQuery.isError,
+  }
+  const deliveryErrors: DeliveryErrors = {
+    address: addressTouched && !addressComplete(deliveryAddress) ? t('errDeliveryAddress') : undefined,
+    point: feeByDistance && deliveryPoint && quoteQuery.isError
+      ? publicErrorText(quoteQuery.error, 'dlvQuoteFailed')
+      : pointTouched && feeByDistance && !deliveryPoint ? t('errDeliveryPoint') : undefined,
+  }
 
   const [search, setSearch] = useState('')
   const [activeCat, setActiveCat] = useState<string>('all')
@@ -261,6 +294,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
             customer_phone: customerPhone.trim(),
             service_type: effectiveService,
             pay_at_counter: payAtCounter,
+            ...(delivering ? { delivery: { address: deliveryAddress.trim(), ...(deliveryPoint ?? {}), fee: deliveryFee?.fee ?? 0 } } : {}),
             ...(effectiveService === 'dine_in' && effectiveDineInPay === 'deposit'
               ? { pay_with: 'deposit' as const, balance_code: balanceCode } : {}),
             notes: notes.trim() || null,
@@ -279,7 +313,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
       // pesanannya. Menebak dari menu pernah membuat halaman membuka QRIS
       // untuk pesanan yang server anggap bayar biasa, lalu buntu di
       // "Pesanan belum diterima kasir".
-      const prepay = !!res.data.data.requires_prepayment || (pickup && effectiveService === 'pickup')
+      const prepay = !!res.data.data.requires_prepayment || (pickup && effectiveService !== 'dine_in')
       setPlacedPrepay(prepay)
       setDepositOrderId(res.data.data.deposit_on_confirmation ? res.data.data.transaction_id : null)
       if (rentalTable && !prepay) {
@@ -300,18 +334,20 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
           tableNumber: pickup ? undefined : menu.table_number,
           createdAt: new Date().toISOString(),
           items: lines.map((l) => `${formatQuantity(l.qty)}× ${l.name}`),
-          total: totalPrice,
+          total: totalPrice + (deliveryFee?.fee ?? 0),
         })
         setSavedOrders(loadOrders())
       }
       if (customerName.trim() || customerPhone.trim()) {
         saveContact({ name: customerName.trim(), phone: customerPhone.trim() })
       }
+      if (delivering) saveDelivery({ address: deliveryAddress.trim(), point: deliveryPoint })
       setCart({})
       setCartOpen(false)
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err))
+      toast.error(delivering ? publicErrorText(err, 'errorGeneric') : getErrorMessage(err))
+      if (delivering) void queryClient.invalidateQueries({ queryKey: ['delivery-quote', token] })
       // Ditolak karena stok baru saja habis: muat ulang menu supaya produk
       // yang habis ikut hilang dari layar pembeli.
       void refetchMenu()
@@ -411,6 +447,16 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
       return
     }
     if (!phoneLooksValid(customerPhone)) { toast.error(t('menuPhoneInvalid')); return }
+    if (delivering) {
+      setAddressTouched(true)
+      setPointTouched(true)
+      if (!addressComplete(deliveryAddress)) { document.getElementById(DELIVERY_ADDRESS_ID)?.focus(); return }
+      if (feeByDistance && !deliveryPoint) { document.getElementById(DELIVERY_POINT_ID)?.focus(); return }
+      if (deliveryFee?.fee == null) {
+        if (quoteQuery.isError) { toast.error(publicErrorText(quoteQuery.error, 'dlvQuoteFailed')); void quoteQuery.refetch() }
+        return
+      }
+    }
     if (rentalInCart && rentalDraft) {
       if (!rentalPayChoice) { toast.error(t('rentalChoosePay')); return }
       if (rentalPayChoice === 'deposit' && !/^\d{6}$/.test(balanceCode ?? '')) {
@@ -504,6 +550,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
         orderId={placedOrderId}
         pickup={pickup}
         placedPickup={placedService === 'pickup'}
+        placedDelivery={placedService === 'delivery'}
         placedPrepay={placedPrepay}
         placedAutoDeposit={depositOrderId === placedOrderId}
       />
@@ -558,12 +605,12 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
             </HeaderChip>
           )}
           <HeaderChip icon={addition ? Loka.Receipt : pickup ? Loka.Bag : Loka.Table} className="max-w-[45%]">
-            {addition ? t('ocAddBill', { bill }) : pickup ? (dineInOnly ? t('menuServiceDineIn') : t('menuPickupBadge')) : t('menuTableBadge', { n: tableNumber(menu.table_number) })}
+            {addition ? t('ocAddBill', { bill }) : pickup ? (dineInOnly ? t('menuServiceDineIn') : t(deliveryInfo ? 'dlvBadge' : 'menuPickupBadge')) : t('menuTableBadge', { n: tableNumber(menu.table_number) })}
           </HeaderChip>
         </>}
       >
         {!addition && !rentalTable && (
-          <p className="mt-4 text-lg font-semibold tracking-tight">{t(pickup ? 'menuHeroPickup' : 'menuHeroTable')}</p>
+          <p className="mt-4 text-lg font-semibold tracking-tight">{t(deliveryInfo ? 'dlvHero' : pickup ? 'menuHeroPickup' : 'menuHeroTable')}</p>
         )}
       </PublicHeader>
 
@@ -815,7 +862,22 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
           pickupAvailable={pickupAvailable}
           dineInOnly={dineInOnly}
           prepayDineIn={!!menu.prepay_dine_in && !payAtCounter}
-          charges={pickup && effectiveService === 'pickup' ? menu.takeaway_charges : menu.charges}
+          charges={delivering ? menu.delivery_charges : pickup && effectiveService === 'pickup' ? menu.takeaway_charges : menu.charges}
+          deliveryInfo={deliveryInfo}
+          deliveryFee={deliveryFee}
+          deliveryFields={delivering && (
+            <DeliveryFields
+              address={deliveryAddress}
+              point={deliveryPoint}
+              pointRequired={feeByDistance}
+              errors={deliveryErrors}
+              disabled={orderMut.isPending}
+              inputCls={cartInputCls}
+              onAddress={setDeliveryAddress}
+              onAddressBlur={() => { if (deliveryAddress.trim()) setAddressTouched(true) }}
+              onPoint={setDeliveryPoint}
+            />
+          )}
           serviceType={effectiveService}
           onServiceType={setServiceType}
           counterOffered={pickup && !!menu.pay_at_counter}
@@ -1129,14 +1191,21 @@ function OptionRow({ selected, label, price, hint, onClick, round = false, disab
 
 // ─── Cart sheet ──────────────────────────────────────────────────────────────
 
+const cartInputCls = 'w-full px-3.5 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white'
+
 type MemberCheckStatus = 'idle' | 'no-item' | 'checking' | 'verified' | 'not-found' | 'error'
 
 function CartSheet({
   lines, totalQty, totalPrice, isMember, memberSaving, pickup, pickupAvailable, dineInOnly, prepayDineIn, serviceType, onServiceType,
   counterOffered, counterAllowed, counterMax, counterOverLimit, qrisDineIn, dineInPay, onDineInPay, customerName, customerPhone, notes, submitting,
   additionBill, memberHint, memberStatus, onRetryMember, onName, onPhone, onNotes, onChangeQty, onClose, onSubmit, rental, onRemoveRental,
-  rentalPay, onRentalPay, rentalSkipped, onRestoreRental, charges, depositPay,
+  rentalPay, onRentalPay, rentalSkipped, onRestoreRental, charges, depositPay, deliveryInfo, deliveryFee, deliveryFields,
 }: {
+  /** Pesan antar yang ditawarkan toko, atau null. */
+  deliveryInfo?: PublicMenu['delivery']
+  /** Ongkir pesanan ini; null bila tidak diantar. */
+  deliveryFee?: DeliveryFeeState | null
+  deliveryFields?: React.ReactNode
   /** Paket sewa yang ikut dikirim (meja belum berjalan), atau null. */
   rental?: RentalDraft | null
   onRemoveRental?: () => void
@@ -1167,8 +1236,8 @@ function CartSheet({
   dineInOnly: boolean
   /** Makan di tempat juga wajib dibayar QRIS saat dipesan. */
   prepayDineIn: boolean
-  serviceType: 'pickup' | 'dine_in'
-  onServiceType: (v: 'pickup' | 'dine_in') => void
+  serviceType: ServiceType
+  onServiceType: (v: ServiceType) => void
   /** Outlet menawarkan bayar di tempat untuk makan di tempat. */
   counterOffered: boolean
   /** Bayar di tempat bisa dipilih untuk keranjang ini (batas nominal). */
@@ -1216,10 +1285,14 @@ function CartSheet({
     ? t(lines.length > 0 ? 'rentalCartPayNowFooter' : 'rentalCartPayNowNote')
     : counterChosen
     ? t('menuCounterOrderNote')
-    : pickup && serviceType === 'pickup'
+    : pickup && serviceType !== 'dine_in'
       ? t('menuServicePickupNote')
       : prepayDineIn ? t('menuQrisOrderNote') : t('menuPayAtCounter')
-  const inputCls = 'w-full px-3.5 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white'
+  const inputCls = cartInputCls
+  const feeKnown = deliveryFee?.fee != null
+  const deliveryNote = !deliveryInfo ? '' : deliveryInfo.fee_mode === 'distance'
+    ? t('dlvFeeFrom', { fee: formatCurrency(deliveryInfo.fee) })
+    : deliveryInfo.fee > 0 ? t('dlvFeeFlat', { fee: formatCurrency(deliveryInfo.fee) }) : t('dlvFeeFree')
 
   return (
     <Sheet
@@ -1227,9 +1300,23 @@ function CartSheet({
       title={t('menuYourOrder')}
       footer={
         <>
+          {deliveryFee && (
+            <dl className="mb-2 space-y-1 text-sm text-gray-500">
+              <div className="flex items-center justify-between gap-3">
+                <dt>{t('dlvItems', { n: totalQty })}</dt>
+                <dd className="tabular-nums text-gray-700">{formatCurrency(totalPrice)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3" aria-live="polite" aria-busy={deliveryFee.loading}>
+                <dt>{t('dlvFee')}{deliveryFee.distanceKm != null && ` · ${t('dlvDistance', { km: formatQuantity(deliveryFee.distanceKm) })}`}</dt>
+                <dd className="tabular-nums text-gray-700">
+                  {deliveryFee.loading ? t('dlvFeeLoading') : deliveryFee.fee == null ? t(deliveryFee.failed ? 'dlvFeeFailed' : 'dlvFeeUnknown') : deliveryFee.fee > 0 ? formatCurrency(deliveryFee.fee) : t('dlvFeeFree')}
+                </dd>
+              </div>
+            </dl>
+          )}
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm text-gray-500">{t(chargesNote ? 'menuSubtotalLabel' : 'menuSubtotalItems', { n: totalQty + (rental ? 1 : 0) })}</span>
-            <AnimatedCurrency value={totalPrice + (rental?.estimate ?? 0)} className="text-lg font-semibold text-gray-900 tabular-nums" />
+            <span className="text-sm text-gray-500">{deliveryFee ? t(!feeKnown ? 'dlvTotalBeforeFee' : chargesNote ? 'dlvTotalBeforeCharges' : 'dlvTotal') : t(chargesNote ? 'menuSubtotalLabel' : 'menuSubtotalItems', { n: totalQty + (rental ? 1 : 0) })}</span>
+            <AnimatedCurrency value={totalPrice + (rental?.estimate ?? 0) + (deliveryFee?.fee ?? 0)} className="text-lg font-semibold text-gray-900 tabular-nums" />
           </div>
           {chargesNote && (
             <p className="-mt-2 mb-3 flex items-start gap-1.5 text-xs leading-snug text-gray-500">
@@ -1244,7 +1331,7 @@ function CartSheet({
           )}
           <m.button
             onClick={() => { onSubmit(depositChosen || orderDepositChosen ? balanceCode : undefined); setBalanceCode('') }}
-            disabled={submitting || (lines.length === 0 && !rental) || (!!rental && !rentalPay) || (orderDepositChosen && (balanceCode.length !== 6 || orderDepositOverLimit)) || (depositChosen && (balanceCode.length !== 6 || depositOverLimit))}
+            disabled={submitting || !!deliveryFee?.loading || (lines.length === 0 && !rental) || (!!rental && !rentalPay) || (orderDepositChosen && (balanceCode.length !== 6 || orderDepositOverLimit)) || (depositChosen && (balanceCode.length !== 6 || depositOverLimit))}
             whileTap={{ scale: 0.97 }}
             className="w-full bg-blue-600 text-white font-semibold rounded-2xl py-3.5 disabled:opacity-60 active:bg-blue-700"
           >
@@ -1376,16 +1463,19 @@ function CartSheet({
 
       {pickup && !dineInOnly && (
         <div className="mb-5">
-          <p className="text-xs font-semibold text-gray-500 mb-2">{t('menuSectionService')}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <p className="text-xs font-semibold text-gray-500 mb-2">{t(deliveryInfo ? 'dlvSectionService' : 'menuSectionService')}</p>
+          <div role="radiogroup" aria-label={t(deliveryInfo ? 'dlvSectionService' : 'menuSectionService')} className={`grid gap-2 ${deliveryInfo ? '' : 'grid-cols-2'}`}>
             {([
               { key: 'pickup', label: t('menuServicePickup'), note: t('menuServicePickupNote'), disabled: !pickupAvailable },
+              ...(deliveryInfo ? [{ key: 'delivery' as const, label: t('dlvService'), note: `${deliveryNote} · ${t('menuServicePickupNote')}`, disabled: false }] : []),
               // Keterangan makan di tempat mengikuti cara bayarnya di outlet ini.
               { key: 'dine_in', label: t('menuServiceDineIn'), note: counterOffered ? (qrisDineIn ? t('menuServiceDineInChooseNote') : t('menuServiceDineInNote')) : prepayDineIn ? t('menuServicePickupNote') : t('menuServiceDineInNote'), disabled: false },
             ] as const).map((opt) => (
               <m.button
                 key={opt.key}
                 type="button"
+                role="radio"
+                aria-checked={serviceType === opt.key}
                 disabled={opt.disabled}
                 onClick={() => onServiceType(opt.key)}
                 whileTap={opt.disabled ? undefined : { scale: 0.97 }}
@@ -1399,6 +1489,8 @@ function CartSheet({
           {!pickupAvailable && <p className="text-xs text-gray-500 mt-2">{t('menuPickupNoQris')}</p>}
         </div>
       )}
+
+      {deliveryFields}
 
       {pickup && serviceType === 'dine_in' && ((counterOffered && qrisDineIn) || depositPay) && (
         <div className="mb-5" data-testid="order-pay">
@@ -1515,11 +1607,12 @@ function CartSheet({
  *
  * Pemantauan berhenti di keadaan akhir — batal, atau selesai diantar/diambil.
  */
-function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay = false, placedAutoDeposit = false }: {
+function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelivery = false, placedPrepay = false, placedAutoDeposit = false }: {
   menu: PublicMenu | undefined
   orderId: string
   pickup: boolean
   placedPickup?: boolean
+  placedDelivery?: boolean
   placedPrepay?: boolean
   placedAutoDeposit?: boolean
 }) {
@@ -1562,7 +1655,8 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay
   const isPickupOrder = placedPickup || order?.order_type?.code === 'TKA'
   // Wajib dibayar sebelum sampai ke kasir: bawa pulang, atau makan di tempat
   // saat outlet menyalakan "bayar di depan" (QR meja maupun pesan online).
-  const mustPayFirst = isPickupOrder || (order ? !!order.requires_prepayment : placedPrepay)
+  const isDelivery = placedDelivery || order?.order_type?.code === 'DLV'
+  const mustPayFirst = isPickupOrder || isDelivery || (order ? !!order.requires_prepayment : placedPrepay)
   const ready = order?.fulfillment_status === 'ready' || order?.fulfillment_status === 'served'
   const served = order?.fulfillment_status === 'served'
   // Langkah "Siap"/"Diantar" hanya digerakkan dapur (KDS). Tanpa dapur
@@ -1573,7 +1667,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay
   const claimed = !!order?.payment_claimed_at
   const where = menu
     ? pickup
-      ? t('menuPickupAt', { outlet: menu.outlet_name })
+      ? t(isDelivery ? 'dlvFrom' : 'menuPickupAt', { outlet: menu.outlet_name })
       : t('menuTableAt', { n: tableNumber(menu.table_number), outlet: menu.outlet_name })
     : ''
   const again = (
@@ -1647,13 +1741,15 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay
     ...(mustPayFirst || paid ? [{ label: t('menuStepPaid'), done: paid }] : []),
     { label: t('menuStepAccepted'), done: confirmed },
     ...(hasKitchen || ready ? [{ label: t('menuStepReady'), done: ready }] : []),
-    ...(!isPickupOrder && (hasKitchen || served) ? [{ label: t('menuStepServed'), done: served }] : []),
+    ...(!isPickupOrder && (hasKitchen || served) ? [{ label: t(isDelivery ? 'dlvStepSent' : 'menuStepServed'), done: served }] : []),
   ]
 
   const status: { tone: Tone; text: string } = claimed && !paid
     ? { tone: 'warning', text: t('menuPaymentChecking') }
     : !confirmed
       ? { tone: 'warning', text: paid ? t('menuPaidAwaitAccept') : t('menuAwaitingCashier') }
+      : isDelivery
+        ? { tone: 'success', text: t(served ? 'dlvSent' : ready ? 'dlvReady' : 'dlvPreparing') }
       : isPickupOrder
         ? { tone: 'success', text: ready ? t('menuOrderReady') : hasKitchen ? t('menuOrderConfirmed') : t('menuPickupPreparing') }
         : served
@@ -1681,6 +1777,17 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay
 
       <Stepper steps={steps} />
 
+      {isDelivery && order?.delivery && (
+        <div className="bg-white rounded-2xl ring-1 ring-gray-200/70 py-3 px-4 flex items-start gap-3 text-left">
+          <Loka.Pin size={18} className="mt-0.5 shrink-0 text-gray-500" />
+          <div className="min-w-0">
+            <p className="text-xs text-gray-500">{t('dlvTo')}</p>
+            <p className="text-sm font-medium text-gray-900 break-words">{order.delivery.address}</p>
+            {order.delivery.fee > 0 && <p className="text-xs text-gray-500 mt-0.5">{t('dlvFeeFlat', { fee: formatCurrency(order.delivery.fee) })}</p>}
+          </div>
+        </div>
+      )}
+
       <div className={`flex items-start gap-2 text-sm rounded-2xl py-3 px-4 ${toneClasses[status.tone]}`}>
         {status.tone === 'warning' ? <Loka.Clock size={16} className="mt-0.5 shrink-0" /> : <Loka.CheckCircle size={16} className="mt-0.5 shrink-0" />}
         <span className="text-left">{status.text}</span>
@@ -1706,7 +1813,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedPrepay
       )}
 
       {isPickupOrder && <p className="text-xs text-gray-500 text-center">{t('menuPickupReadyHint')}</p>}
-      {paid && !isPickupOrder && <p className="text-xs text-gray-500 text-center">{t('menuOrderMoreHint')}</p>}
+      {paid && !isPickupOrder && !isDelivery && <p className="text-xs text-gray-500 text-center">{t('menuOrderMoreHint')}</p>}
       {again}
     </StatusShell>
   )

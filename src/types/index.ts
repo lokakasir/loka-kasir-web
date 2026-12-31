@@ -757,6 +757,8 @@ export interface Transaction {
   /** @deprecated use payment_status */
   status: string
   order_status: string | null
+  /** Tujuan pesanan online yang diantar. */
+  delivery?: { address: string; lat?: number; lng?: number; distance_km?: number; fee: number } | null
   rating: number | null
   notes: string | null
   amount_received: number | null
@@ -1115,6 +1117,13 @@ export interface OutletConfig {
   online_pay_at_counter?: boolean
   /** Batas nominal bayar di kasir; 0 = tanpa batas. */
   online_pay_at_counter_max?: number
+  /** Link pesan online menawarkan "Diantar" dengan ongkir dari toko. */
+  online_delivery_enabled?: boolean
+  online_delivery_fee_mode?: 'flat' | 'distance'
+  online_delivery_fee?: number
+  online_delivery_base_km?: number
+  online_delivery_per_km?: number
+  online_delivery_max_km?: number
   /** Pembeli boleh membayar sendiri dari QR memakai saldo pelanggan. */
   qr_deposit_pay_enabled?: boolean
   /** Saldo yang harus tersisa sesudah bayar; 0 = boleh habis. */
