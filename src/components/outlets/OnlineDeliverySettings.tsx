@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import CourierAccountPanel from './CourierAccountPanel'
 import NumericInput from '@/components/ui/NumericInput'
 import * as Loka from '@/components/icons/loka'
 import { t } from '@/lib/i18n'
@@ -8,7 +9,7 @@ import { distanceFee } from '@/lib/deliveryFee'
 import { formatPoint, locateDevice, parsePoint, type LocateFailure } from '@/lib/geoPoint'
 
 export interface OnlineDeliveryValue {
-  online_delivery_fee_mode: 'flat' | 'distance'
+  online_delivery_fee_mode: 'flat' | 'distance' | 'courier'
   online_delivery_fee: number
   online_delivery_base_km: number
   online_delivery_per_km: number
@@ -28,7 +29,8 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, poi
   const id = useId()
   const [locating, setLocating] = useState(false)
   const [failure, setFailure] = useState<LocateFailure | null>(null)
-  const byDistance = value.online_delivery_fee_mode === 'distance'
+  const byCourier = value.online_delivery_fee_mode === 'courier'
+  const byDistance = value.online_delivery_fee_mode !== 'flat'
   const exampleKm = value.online_delivery_base_km + 3
   const pointOk = parsePoint(pointText) !== null
 
@@ -68,6 +70,7 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, poi
         {([
           { mode: 'flat', label: t('dlvSetFlat'), desc: t('dlvSetFlatHint') },
           { mode: 'distance', label: t('dlvSetDistance'), desc: t('dlvSetDistanceHint') },
+          { mode: 'courier', label: t('crrSetMode'), desc: t('crrSetModeHint') },
         ] as const).map((o) => (
           <label key={o.mode} className="flex items-start gap-2.5 cursor-pointer">
             <input
@@ -87,8 +90,16 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, poi
 
       {!byDistance && numberField('online_delivery_fee', t('dlvSetFee'), '10000', 10_000_000, t('dlvSetFeeHint'))}
 
+      {byCourier && <CourierAccountPanel inputCls={inputCls} />}
+
       {byDistance && (
         <>
+          {byCourier && (
+            <div>
+              <p className="text-xs font-semibold text-foreground">{t('crrFallback')}</p>
+              <p className="text-xs text-muted-foreground">{t('crrFallbackHint')}</p>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {numberField('online_delivery_fee', t('dlvSetBaseFee'), '8000', 10_000_000)}
             {numberField('online_delivery_base_km', t('dlvSetBaseKm'), '2', 1000)}

@@ -7,6 +7,7 @@ import PreOrderPanel from '@/components/transactions/PreOrderPanel'
 import type { Transaction, TransactionItem, KitchenStatus } from '@/types'
 import { formatCurrency, formatDateTime, modifierLabel, transactionProfit } from '@/lib/utils'
 import { formatStockQuantity, formatQuantity } from '@/lib/money'
+import { courierStatusKey } from '@/lib/courier'
 import { mapUrl } from '@/lib/geoPoint'
 import { usePermissions, PERMS } from '@/hooks/usePermissions'
 import { t } from '@/lib/i18n'
@@ -151,6 +152,11 @@ export default function TransactionDetailModal({
                 {t('dlvTo')}{tx.delivery.distance_km != null && ` · ${t('dlvDistance', { km: formatQuantity(tx.delivery.distance_km) })}`}
               </p>
               <p className="font-medium break-words">{tx.delivery.address}</p>
+              {tx.delivery.courier && (
+                <p className="mt-1 break-words">
+                  {[tx.delivery.courier.name, t(courierStatusKey(tx.delivery.courier.status)), tx.delivery.courier.driver_name].filter(Boolean).join(' · ')}
+                </p>
+              )}
               {tx.delivery.lat != null && tx.delivery.lng != null && (
                 <a href={mapUrl({ lat: tx.delivery.lat, lng: tx.delivery.lng })} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400">
                   <Pin size={14} /> {t('dlvOpenMap')}
