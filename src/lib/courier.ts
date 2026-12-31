@@ -15,6 +15,11 @@ export const courierNeedsAttention = (status: string) => needsAttention.has(stat
 
 const finished = new Set(['delivered', 'returned', 'disposed'])
 
+const withCourier = new Set(['picked', 'in_transit', 'dropping_off', 'delivered'])
+
+/** Kurir sudah membawa pesanannya keluar toko. */
+export const courierHasOrder = (c?: CourierTracking | null) => !!c && withCourier.has(c.status)
+
 /** Pesanan antar masih perlu diikuti: kurirnya belum dipanggil atau masih jalan. */
 export const courierPending = (delivery?: { courier_name?: string | null; courier?: CourierTracking | null } | null) =>
   delivery?.courier ? !finished.has(delivery.courier.status) : !!delivery?.courier_name

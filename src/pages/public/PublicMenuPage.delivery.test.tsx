@@ -227,7 +227,7 @@ it('tarif cadangan: tidak ada pilihan kurir dan tidak ada kurir yang dikirim', a
 async function openStatus(courier: object | undefined) {
   vi.mocked(getPublicOrderStatus).mockResolvedValue({ data: { data: {
     transaction_id: 'order-1', bill_number: 'INV-1', order_type: { code: 'DLV' }, requires_prepayment: true, payment_status: 'paid',
-    fulfillment_status: 'ready', final_price: 19500, delivery: { address: 'Jl. Mawar No. 12', fee: 14500, courier_name: 'Gojek Instant', courier },
+    fulfillment_status: 'preparing', final_price: 19500, delivery: { address: 'Jl. Mawar No. 12', fee: 14500, courier_name: 'Grab Instant', courier },
   } } } as never)
   vi.mocked(getStoreMenu).mockResolvedValue({ data: { data: { ...menu, has_kitchen: true } } } as never)
   await act(async () => {
@@ -248,6 +248,10 @@ it('pembeli mengikuti kurir: status, nama pengemudi, dan tautan lacak', async ()
   expect(tracking()?.textContent).toContain(t('crrOnTheWay'))
   expect(tracking()?.textContent).toContain('Budi · B 1 A')
   expect(tracking()?.querySelector('a')?.getAttribute('href')).toBe('https://lacak.example/1')
+  // Dapur belum menandai siap, tetapi pesanannya jelas sudah berangkat.
+  expect(host.textContent).toContain(t('dlvSent'))
+  expect(host.textContent).not.toContain(t('dlvPreparing'))
+  expect(host.textContent).not.toContain('Grab Instant')
 })
 
 it('kurir batal: pengemudi lama hilang dan tautan yang bukan https tidak dibuka', async () => {

@@ -50,7 +50,7 @@ import { PromoBanners, PromoPopup } from './MenuPromo'
 import DepositPayForm from './DepositPay'
 import DeliveryFields from './DeliveryFields'
 import CourierOptions from './CourierOptions'
-import { courierNeedsAttention, courierPending, courierStatusKey, trackingUrl } from '@/lib/courier'
+import { courierHasOrder, courierNeedsAttention, courierPending, courierStatusKey, trackingUrl } from '@/lib/courier'
 import { addressComplete, courierKey, loadDelivery, saveDelivery, DELIVERY_ADDRESS_ID, DELIVERY_POINT_ID, type DeliveryErrors, type DeliveryFeeState, type ServiceType } from './delivery'
 import { publicErrorText } from './publicErrors'
 import type { GeoPoint } from '@/lib/geoPoint'
@@ -105,7 +105,7 @@ const ONLINE_ACTIVE_MS = 24 * 60 * 60 * 1000
  */
 const isFinishedOrder = (o: PublicOrderResult) =>
   o.payment_status === 'canceled' || o.payment_status === 'refunded' ||
-  (o.payment_status === 'paid' && o.fulfillment_status === 'served')
+  (o.payment_status === 'paid' && (o.delivery?.courier ? !courierPending(o.delivery) : o.fulfillment_status === 'served'))
 
 // Harga dari ekstra: produknya Rp0, totalnya dari pilihan ekstra.
 
@@ -1635,7 +1635,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
         // Lunas belum berarti selesai: pembeli masih mengikuti pesanannya
         // (diterima → disiapkan → siap → diantar). Berhenti saat sudah diantar.
         const pickupOrder = o.order_type?.code === 'TKA'
-        if (courierPending(o.delivery)) return 15_000
+        if (courierPending(o.delivery) && (o.delivery?.courier || o.fulfillment_status !== 'served')) return 15_000
         const done = o.fulfillment_status === 'served' || (pickupOrder && o.fulfillment_status === 'ready')
         if (done) return false
         // Tanpa dapur tidak ada lagi yang memajukan status setelah diterima.
@@ -1665,8 +1665,9 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
   const courierRow = order?.delivery?.courier
   const isDelivery = placedDelivery || order?.order_type?.code === 'DLV'
   const mustPayFirst = isPickupOrder || isDelivery || (order ? !!order.requires_prepayment : placedPrepay)
-  const ready = order?.fulfillment_status === 'ready' || order?.fulfillment_status === 'served'
-  const served = order?.fulfillment_status === 'served'
+  // Dapur bisa lupa menandai; kurir yang sudah membawa pesanan lebih pasti.
+  const served = order?.fulfillment_status === 'served' || courierHasOrder(courierRow)
+  const ready = order?.fulfillment_status === 'ready' || served
   // Langkah "Siap"/"Diantar" hanya digerakkan dapur (KDS). Tanpa dapur
   // langkahnya disembunyikan — kecuali kasir sempat memajukannya manual.
   const hasKitchen = !!menu?.has_kitchen
@@ -1757,7 +1758,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
     : !confirmed
       ? { tone: 'warning', text: paid ? t('menuPaidAwaitAccept') : t('menuAwaitingCashier') }
       : isDelivery
-        ? { tone: 'success', text: t(served || courierRow?.status === 'delivered' ? 'dlvSent' : ready ? 'dlvReady' : 'dlvPreparing') }
+        ? { tone: 'success', text: t(served ? 'dlvSent' : ready ? 'dlvReady' : 'dlvPreparing') }
       : isPickupOrder
         ? { tone: 'success', text: ready ? t('menuOrderReady') : hasKitchen ? t('menuOrderConfirmed') : t('menuPickupPreparing') }
         : served
@@ -1791,7 +1792,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
           <div className="min-w-0">
             <p className="text-xs text-gray-500">{t('dlvTo')}</p>
             <p className="text-sm font-medium text-gray-900 break-words">{order.delivery.address}</p>
-            {order.delivery.fee > 0 && <p className="text-xs text-gray-500 mt-0.5">{t('dlvFeeFlat', { fee: formatCurrency(order.delivery.fee) })}{order.delivery.courier_name && ` · ${order.delivery.courier_name}`}</p>}
+            {order.delivery.fee > 0 && <p className="text-xs text-gray-500 mt-0.5">{t('dlvFeeFlat', { fee: formatCurrency(order.delivery.fee) })}{!courierRow && order.delivery.courier_name && ` · ${order.delivery.courier_name}`}</p>}
           </div>
         </div>
       )}
