@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useOutletStore } from '@/store/outletStore'
 import { formatCurrency, getErrorMessage, toTitleCase } from '@/lib/utils'
 import { activeLocale, t } from '@/lib/i18n'
+import { fieldValueText } from '@/lib/fieldValue'
 import { confirmDialog } from '@/lib/confirm'
 import { CAR_TYPE_FIELD_KEY, hasServiceQueue, PLATE_FIELD_KEY, SERVICE_QUEUE_OPEN_STATUSES } from '@/lib/serviceQueue'
 import type { MessageKey } from '@/lib/messages'
@@ -30,6 +31,7 @@ export default function JobQueuePage() {
   const user = useAuthStore(s => s.user)
   const archetype = (user?.business?.business_vertical?.order_archetype || user?.business?.business_type?.order_archetype || '').toUpperCase()
   const isWash = hasServiceQueue(user?.business?.business_vertical?.code)
+  const isLaundry = user?.business?.business_vertical?.code?.toUpperCase() === 'LAUNDRY'
   const flow = isWash ? FLOWS.WASH : FLOWS[archetype] ?? FLOWS.DELAYED_SERVICE
   const statuses = isWash ? SERVICE_QUEUE_OPEN_STATUSES : Object.keys(flow).concat(Object.values(flow).flat()).filter((v, i, a) => v !== 'canceled' && a.indexOf(v) === i)
   const [status, setStatus] = useState<string>('open')
@@ -47,7 +49,9 @@ export default function JobQueuePage() {
     onError: e => toast.error(getErrorMessage(e)),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['job-queue'] }),
   })
-  const label = (s: string) => t(`${isWash && s !== 'canceled' ? 'sqStatus' : 'jqStatus'}_${s}` as MessageKey) || s
+  // Di laundry "completed" berarti cucian menunggu pemiliknya.
+  const label = (s: string) => isLaundry && s === 'completed' ? t('jqStatus_ready_pickup') : t(`${isWash && s !== 'canceled' ? 'sqStatus' : 'jqStatus'}_${s}` as MessageKey) || s
+  const stepLabel = (s: string) => t(s === 'wash' ? 'ldStepWash' : s === 'iron' ? 'ldStepIron' : 'ldStepPack')
   const actionLabel = (s: string) => isWash && s !== 'canceled' ? t(`sqAction_${s}` as MessageKey) : label(s)
   const move = async (tx: (typeof data)[number], next: string) => {
     if (next === 'canceled' && !await confirmDialog(t('jqCancelConfirm'), { confirmLabel: t('actionCancelOrder'), cancelLabel: t('bmCancelKeep'), danger: true })) return
@@ -73,12 +77,12 @@ export default function JobQueuePage() {
               const fieldOf = (key: string) => tx.field_values?.find(f => f.field_key === key)?.value.trim()
               const plate = isWash ? fieldOf(PLATE_FIELD_KEY) : undefined
               const carType = isWash ? fieldOf(CAR_TYPE_FIELD_KEY) : undefined
-              const otherFields = isWash ? (tx.field_values ?? []).filter(f => f.value.trim() && f.field_key !== PLATE_FIELD_KEY && f.field_key !== CAR_TYPE_FIELD_KEY) : []
+              const otherFields = isWash || isLaundry ? (tx.field_values ?? []).filter(f => f.value.trim() && f.field_key !== PLATE_FIELD_KEY && f.field_key !== CAR_TYPE_FIELD_KEY) : []
               return (
                 <section key={tx.transaction_id} className="rounded-xl border border-border bg-card p-4 space-y-2" data-job={tx.transaction_id}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold">{tx.queue_number ? `#${tx.queue_number}` : tx.bill_number}</p>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{label(cur)}</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{cur === 'processing' && tx.work_step ? stepLabel(tx.work_step) : label(cur)}</span>
                   </div>
                   <p className="text-sm">{tx.customer?.name ? toTitleCase(tx.customer.name) : '–'}</p>
                   {(plate || carType) && (
@@ -87,7 +91,7 @@ export default function JobQueuePage() {
                       {carType}
                     </p>
                   )}
-                  {otherFields.map(f => <p key={f.field_key} className="text-xs text-muted-foreground">{f.label}: {f.value}</p>)}
+                  {otherFields.map(f => <p key={f.field_key} className="text-xs text-muted-foreground">{f.label}: {fieldValueText(f.value)}</p>)}
                   <p className="text-xs text-muted-foreground">{formatCurrency(tx.final_price)} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(tx.created_at))}</p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {(flow[cur] ?? []).map(next => (

@@ -745,6 +745,8 @@ export interface Transaction {
   tier_discount: number
   /** Isian khusus jenis usaha (plat nomor, IMEI, berat timbangan). */
   field_values: TransactionFieldValue[] | null
+  /** Tahap cucian yang sedang dikerjakan: wash, iron, atau pack. */
+  work_step?: string | null
   order_type: OrderType
   table: Table | null
   payment_status: string

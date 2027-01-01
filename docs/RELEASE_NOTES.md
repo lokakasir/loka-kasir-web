@@ -1,12 +1,3 @@
-# Riwayat servis, kedaluwarsa — (belum dirilis)
-
-Memerlukan backend **1.28.0**. Deploy web **sesudah** service.
-
-- Riwayat servis (bengkel, cuci mobil, konter HP): kunjungan per plat atau IMEI,
-  pengingat servis, dan tombol Kirim WA.
-- Kedaluwarsa dibuka untuk minimarket, toko lain, dan F&B lain. Cukup tanggal,
-  tanpa nomor batch. Apotek tidak berubah.
-
 # Pesan antar di link pesan online — (belum dirilis)
 
 Memerlukan backend **1.27.0**; sejalan dengan aplikasi **1.74.0**. Deploy web
@@ -18,6 +9,20 @@ Memerlukan backend **1.27.0**; sejalan dengan aplikasi **1.74.0**. Deploy web
 - Pengaturan outlet: "Layani pesan antar", tarif tetap atau menurut jarak, jarak
   terjauh, dan titik outlet.
 - Detail transaksi menampilkan alamat antar dan tautan petanya.
+
+Laundry:
+
+- Halaman publik `/status/:token`: tahap cucian, janji selesai, dan sisa tagihan.
+- Halaman publik `/jemput/:token`: pelanggan minta cuciannya dijemput.
+- Antrean Pekerjaan menampilkan tahap Cuci, Setrika, atau Kemas. Tanggal di detail
+  transaksi tampil sebagai tanggal biasa.
+
+Riwayat servis dan kedaluwarsa:
+
+- Riwayat servis (bengkel, cuci mobil, konter HP): kunjungan per plat atau IMEI,
+  pengingat servis, dan tombol Kirim WA.
+- Kedaluwarsa dibuka untuk minimarket, toko lain, dan F&B lain. Cukup tanggal,
+  tanpa nomor batch. Apotek tidak berubah.
 
 # Jadwal kelas mundur & paket bervarian — (belum dirilis)
 

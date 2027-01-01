@@ -34,6 +34,8 @@ const PublicUnitBookingPage = lazy(() => import('@/pages/public/PublicUnitBookin
 const UnitBookingManagePage = lazy(() => import('@/pages/public/UnitBookingManagePage'))
 const BalanceCheckPage     = lazy(() => import('@/pages/public/BalanceCheckPage'))
 const BalanceQrPage        = lazy(() => import('@/pages/public/BalanceQrPage'))
+const LaundryStatusPage    = lazy(() => import('@/pages/public/LaundryStatusPage'))
+const LaundryPickupPage    = lazy(() => import('@/pages/public/LaundryPickupPage'))
 const SignupPage           = lazy(() => import('@/pages/public/SignupPage'))
 const MemberCardPublicPage = lazy(() => import('@/pages/public/MemberCardPublicPage'))
 const RatingPage           = lazy(() => import('@/pages/public/RatingPage'))
@@ -313,6 +315,11 @@ export default function App() {
           </ErrorBoundary>
         }
       />
+
+      {/* Status cucian satu pelanggan, dari tautan WhatsApp — no auth */}
+      <Route path="/status/:token" element={<ErrorBoundary><Suspense fallback={<PageFallback />}><LaundryStatusPage /></Suspense></ErrorBoundary>} />
+      {/* Minta jemput cucian — no auth */}
+      <Route path="/jemput/:token" element={<ErrorBoundary><Suspense fallback={<PageFallback />}><LaundryPickupPage /></Suspense></ErrorBoundary>} />
 
       {/* Booking online lapangan/stylist oleh pelanggan — no auth */}
       <Route

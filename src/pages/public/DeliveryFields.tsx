@@ -6,8 +6,9 @@ import { Spinner } from './PublicChrome'
 import { DELIVERY_ADDRESS_ID, DELIVERY_POINT_ID, type DeliveryErrors } from './delivery'
 
 /** Alamat dan titik lokasi pesanan yang diantar. */
-export default function DeliveryFields({ address, point, pointRequired, errors, disabled, inputCls, onAddress, onAddressBlur, onPoint }: {
+export default function DeliveryFields({ address, point, pointRequired, errors, disabled, inputCls, label = t('dlvAddress'), onAddress, onAddressBlur, onPoint }: {
   address: string
+  label?: string
   point: GeoPoint | null
   /** Ongkir dihitung per km: tanpa titik, ongkirnya tidak diketahui. */
   pointRequired: boolean
@@ -51,7 +52,7 @@ export default function DeliveryFields({ address, point, pointRequired, errors, 
   return (
     <div className="mb-5 space-y-4" data-testid="delivery-fields">
       <div>
-        <label htmlFor={DELIVERY_ADDRESS_ID} className="block text-xs font-semibold text-gray-500 mb-2">{t('dlvAddress')}</label>
+        <label htmlFor={DELIVERY_ADDRESS_ID} className="block text-xs font-semibold text-gray-500 mb-2">{label}</label>
         <textarea
           id={DELIVERY_ADDRESS_ID}
           value={address}
