@@ -134,7 +134,7 @@ function SoldRow({ sold: s, inHistory, onHistory }: { sold: SoldUnit; inHistory?
       <div className="-mx-3 flex flex-wrap items-center sm:mr-0">
         {!s.returned_at && s.open_claims === 0 && <ActionButton onClick={() => setClaiming(true)}>{t('snClaimCreate')}</ActionButton>}
         {onHistory && s.serial && <ActionButton onClick={() => onHistory(s.serial!)}>{t('snHistory')}</ActionButton>}
-        <Link className="px-3 text-sm font-medium text-primary hover:underline" to={billLink(s)}>{t('snOpenBill')}</Link>
+        <Link className="inline-flex min-h-10 items-center px-3 text-sm font-medium text-primary hover:underline" to={billLink(s)}>{t('snOpenBill')}</Link>
       </div>
       {claiming && <NoteModal title={t('snClaimCreate')} subtitle={[unitName(s), s.serial, warrantyText(s.warranty_until, s.warranty_active)].filter(Boolean).join(' · ')}
         label={t('snComplaint')} hint={t('snComplaintHint')} message={t('snClaimSaved')}
@@ -169,7 +169,7 @@ function ClaimRow({ claim: c, inHistory }: { claim: WarrantyClaim; inHistory?: b
           <ActionButton onClick={() => setClosing('REJECTED')}>{t('snClaimReject')}</ActionButton>
         </> : <ActionButton onClick={() => reopen.mutate(() => updateWarrantyClaim(c.id, { status: 'OPEN', resolution: c.resolution }))}>{t('snClaimReopen')}</ActionButton>}
         {c.customer_phone && <Button size="sm" variant="outline" className="mx-1" onClick={tell}><Chat />{t('snTellCustomer')}</Button>}
-        <Link className="px-3 text-sm font-medium text-primary hover:underline" to={billLink(c)}>{t('snOpenBill')}</Link>
+        <Link className="inline-flex min-h-10 items-center px-3 text-sm font-medium text-primary hover:underline" to={billLink(c)}>{t('snOpenBill')}</Link>
       </div>
       {closing && <NoteModal title={t(rejects ? 'snClaimReject' : 'snClaimFinish')} subtitle={[unitName(c), c.complaint].join(' · ')}
         label={t(rejects ? 'snReason' : 'snResolution')} hint={t(rejects ? 'snReasonHint' : 'snResolutionHint')} message={t(rejects ? 'snClaimRejected' : 'snClaimFinished')}

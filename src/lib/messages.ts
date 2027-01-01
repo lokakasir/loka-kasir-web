@@ -5977,7 +5977,7 @@ export const id = {
   snTabClaims: "Klaim",
   snTabClaimsCount: "Klaim ({count})",
   snSearchStock: "Cari IMEI di toko",
-  snSearchSold: "Cari IMEI, barang, pembeli, atau nomor nota",
+  snSearchSold: "Cari IMEI, barang, atau pembeli",
   snStockEmpty: "Belum ada barang yang dicatat per IMEI. Nyalakan \"Catat IMEI per unit\" di form produknya.",
   snStockNotFound: "IMEI \"{query}\" tidak ada di stok. Cek juga di tab Terjual.",
   snStockLine: "Stok {stock}, tercatat {registered} IMEI",
