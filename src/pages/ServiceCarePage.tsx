@@ -201,7 +201,7 @@ function HistoryModal({ kind, assetKey, label, onClose }: { kind: CareKind; asse
                     <p className="text-muted-foreground">
                       {[v.kilometers && t('careKm', { km: v.kilometers }), v.worker && t('careWorker', { name: v.worker }), v.warranty && t('careWarranty', { text: v.warranty }), v.outlet_name].filter(Boolean).join(' · ')}
                     </p>
-                    <Link className="font-medium text-primary hover:underline" to={`/transactions?search=${encodeURIComponent(v.bill_number)}&id=${encodeURIComponent(v.transaction_id)}`}>{t('careOpenBill')}</Link>
+                    <Link className="inline-block py-2 font-medium text-primary hover:underline sm:py-0" to={`/transactions?search=${encodeURIComponent(v.bill_number)}&id=${encodeURIComponent(v.transaction_id)}`}>{t('careOpenBill')}</Link>
                   </li>
                 ))}
               </ul>
