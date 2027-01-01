@@ -95,3 +95,13 @@ it('Pro pages stay viewable behind PlanGate — there is no Free plan to lock ou
   render('/customers', { side: false, gated: true })
   expect(host.textContent).toContain('Data pelanggan')
 })
+
+it('geser baris tab ke halaman yang sedang dibuka', () => {
+  const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute('aria-current') === 'page' ? 500 : 0
+  })
+  render('/reports/pharmacy')
+  expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('Laporan apotek')
+  expect(host.querySelector<HTMLElement>('.overflow-x-auto')?.scrollLeft).toBe(500)
+  left.mockRestore()
+})

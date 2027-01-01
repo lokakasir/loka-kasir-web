@@ -18,7 +18,7 @@ import { useIsPharmacy } from '@/hooks/usePharmacy'
 import { getOutletStocksAll } from '@/api/stock'
 import { useOutletStore } from '@/store/outletStore'
 import { drugClassAccent } from '@/lib/constants'
-import { getErrorMessage, formatCurrency } from '@/lib/utils'
+import { getErrorMessage, formatCurrency, formatDate } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { formatQuantity } from '@/lib/money'
 
@@ -189,7 +189,7 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
                   {withCode && <td className="px-3 py-2 font-medium">{b.batch_code}</td>}
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span>{b.expiry_date?.slice(0, 10)}</span>
+                      <span>{b.expiry_date ? formatDate(b.expiry_date.slice(0, 10)) : '-'}</span>
                       <ExpiryChip date={b.expiry_date} />
                     </div>
                   </td>
@@ -292,7 +292,7 @@ export default function ExpiryPage() {
             label: t('pharmExpiryDate'),
             render: r => (
               <div className="flex items-center gap-2">
-                <span>{r.expiry_date?.slice(0, 10)}</span>
+                <span>{r.expiry_date ? formatDate(r.expiry_date.slice(0, 10)) : '-'}</span>
                 <ExpiryChip date={r.expiry_date} />
               </div>
             ),

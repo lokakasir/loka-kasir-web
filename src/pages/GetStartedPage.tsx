@@ -77,7 +77,7 @@ export default function GetStartedPage() {
           )}
 
           <p className="text-xs font-semibold text-muted-foreground text-center mb-3">
-            {t('onboardDownloadDirect')}
+            {qrDataUrl ? <><span className="sm:hidden">{t('onboardDownloadPhone')}</span><span className="hidden sm:inline">{t('onboardDownloadDirect')}</span></> : t('onboardDownloadPhone')}
           </p>
 
           <AppDownloadButtons windows align="center" />

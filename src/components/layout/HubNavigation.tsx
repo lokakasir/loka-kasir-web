@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Crown, Sidebar as PanelLeftOpen } from '@/components/icons/loka'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -44,6 +45,15 @@ function HubTabs({ hub, pathname }: { hub: NavigationHub; pathname: string }) {
   const sections = hub.sections.map(section => ({ ...section, items: sectionItems(section, accessible) }))
     .filter(section => section.items.length > 0)
   const current = sections.find(section => section.paths.includes(pathname))
+  const bar = useRef<HTMLDivElement>(null)
+  // Di HP tab terakhir berada di luar layar; tanpa digeser, pengguna tidak
+  // melihat sedang berada di halaman mana.
+  useEffect(() => {
+    const active = bar.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!bar.current || !active) return
+    const room = (bar.current.clientWidth - active.offsetWidth) / 2
+    bar.current.scrollLeft = active.offsetLeft - bar.current.offsetLeft - room
+  }, [pathname])
   // Hanya satu halaman yang boleh dibuka: tidak ada yang perlu dipilih, jadi
   // baris tab kosong tidak perlu memakan tinggi layar.
   if (!current || (sections.length === 1 && current.items.length === 1)) return null
@@ -61,7 +71,7 @@ function HubTabs({ hub, pathname }: { hub: NavigationHub; pathname: string }) {
     active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
   )
   return (
-    <div className="flex h-12 shrink-0 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-border bg-card px-2 sm:px-4 lg:px-6">
+    <div ref={bar} className="flex h-12 shrink-0 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-border bg-card px-2 sm:px-4 lg:px-6">
       {sections.length > 1 && (
         <nav aria-label={t(hub.labelKey)} className="flex shrink-0 items-center gap-0.5 rounded-[10px] bg-muted p-1">
           {sections.map(section => {
