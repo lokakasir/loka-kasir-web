@@ -15,6 +15,7 @@ import { t } from '@/lib/i18n'
 import { formatMoney } from '@/lib/money'
 import { displayedText as titleCase } from '@/lib/textCase'
 import { publicErrorText } from './publicErrors'
+import { waNumber, waUrl } from './publicWhatsApp'
 
 /**
  * Daftar & Info Harga — QR toko yang sama dengan cek saldo, untuk usaha
@@ -59,14 +60,6 @@ function planMeta(p: { membership_days: number; membership_visits: number }) {
   ].join(' · ')
 }
 
-/** Nomor dalam bentuk wa.me (62…), atau null bila tak terpakai. */
-function waNumber(raw: string | null | undefined): string | null {
-  const digits = (raw ?? '').replace(/\D/g, '')
-  if (!digits) return null
-  const n = digits.startsWith('0') ? `62${digits.slice(1)}` : digits.startsWith('62') ? digits : `62${digits}`
-  return n.length >= 11 && n.length <= 15 ? n : null
-}
-
 /** Foto coach (persegi) agar orang tua mengenali coach-nya; inisial nama bila
  * pemilik belum memasang foto. */
 function CoachPhoto({ coach }: { coach: { name: string; photo_url?: string | null } }) {
@@ -93,8 +86,6 @@ function PlanImage({ plan, className, icon }: { plan: { image_url?: string | nul
       </span>
     )
 }
-
-const waUrl = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 
 /** Data untuk menyusun pesan WhatsApp ke admin setelah mendaftar. */
 interface WaContext {

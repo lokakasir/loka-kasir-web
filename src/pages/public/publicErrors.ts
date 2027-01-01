@@ -52,6 +52,10 @@ const CODE_TEXT: Record<string, MessageKey> = {
   UNIT_PAY_OFF: 'errUnitPayOff',
   UNIT_NOT_PAYABLE: 'errUnitNotPayable',
   UNIT_CANCEL_LATE: 'errUnitCancelLate',
+  PICKUP_OFF: 'errPickupOff',
+  PICKUP_TOO_MANY: 'errPickupTooMany',
+  TRIP_PHONE: 'ldErrPhone',
+  TRIP_TIME: 'errTripTime',
 }
 
 type Params = Record<string, string | number>

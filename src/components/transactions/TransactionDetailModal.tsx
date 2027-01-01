@@ -1,3 +1,4 @@
+import { fieldValueText } from '@/lib/fieldValue'
 import { useQuery } from '@tanstack/react-query'
 import { Utensils, CreditCard, Pin, Replay as RotateCcw, XCircle, Trash as Trash2 } from '@/components/icons/loka'
 import Modal from '@/components/ui/Modal'
@@ -179,7 +180,7 @@ export default function TransactionDetailModal({
               {tx.field_values.map((f) => (
                 <div key={f.field_key} className="px-4 py-2.5 flex items-start justify-between border-t border-border text-sm gap-3">
                   <span className="text-muted-foreground">{f.label || f.field_key}</span>
-                  <span className="font-medium text-foreground text-right">{f.value}</span>
+                  <span className="font-medium text-foreground text-right">{fieldValueText(f.value)}</span>
                 </div>
               ))}
             </div>

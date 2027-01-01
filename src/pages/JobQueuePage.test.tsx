@@ -86,3 +86,15 @@ it('laundry tidak berubah: status biasa, tanpa pertanyaan bayar', async () => {
   expect(getTransactions).toHaveBeenCalledWith(expect.objectContaining({ fulfillment_status: 'open' }))
   expect(host.textContent).not.toContain('Finishing')
 })
+
+it('laundry menampilkan tahap cucian, janji selesai, dan Siap diambil', async () => {
+  const due = { field_key: 'estimasi_selesai', label: 'Estimasi Selesai', value: '2027-01-03 17:00' }
+  await open('LAUNDRY', 'DELAYED_SERVICE', [
+    car({ id: 't1', fulfillment_status: 'processing', work_step: 'iron', field_values: [due] as never }),
+    car({ id: 't2', fulfillment_status: 'completed', field_values: [] }),
+  ])
+  expect(host.textContent).toContain('Setrika')
+  expect(host.textContent).toContain('Siap diambil')
+  expect(host.textContent).toContain('3 Jan 2027, 17.00')
+  expect(host.textContent).not.toContain('2027-01-03')
+})

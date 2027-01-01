@@ -10,6 +10,13 @@ Memerlukan backend **1.27.0**; sejalan dengan aplikasi **1.74.0**. Deploy web
   terjauh, dan titik outlet.
 - Detail transaksi menampilkan alamat antar dan tautan petanya.
 
+Laundry:
+
+- Halaman publik `/status/:token`: tahap cucian, janji selesai, dan sisa tagihan.
+- Halaman publik `/jemput/:token`: pelanggan minta cuciannya dijemput.
+- Antrean Pekerjaan menampilkan tahap Cuci, Setrika, atau Kemas. Tanggal di detail
+  transaksi tampil sebagai tanggal biasa.
+
 # Jadwal kelas mundur & paket bervarian — (belum dirilis)
 
 Memerlukan backend **1.24.0**; sejalan dengan aplikasi **1.71.5+17105**. Deploy
