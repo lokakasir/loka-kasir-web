@@ -16,6 +16,8 @@ export interface POItemPayload {
   unit_cost: number
   /** Pembelian langsung di apotek: lot barang ini, dalam satuan dasar. */
   batches?: ReceiptBatch[]
+  /** Konter HP: IMEI unit ini; boleh kurang dari jumlahnya. */
+  serials?: string[]
 }
 
 export interface CreatePOPayload {
@@ -37,6 +39,8 @@ export interface ReceiveItemPayload {
   unit_cost: number
   /** Khusus apotek: lot barang ini, dalam satuan dasar. */
   batches?: ReceiptBatch[]
+  /** Konter HP: IMEI unit ini; boleh kurang dari jumlahnya. */
+  serials?: string[]
 }
 
 export interface ReceivePOPayload {
@@ -104,6 +108,7 @@ export interface POProductOption {
   has_variant: boolean
   is_weight_based: boolean
   track_stock: boolean
+  track_serial?: boolean
   base_unit: string
   current_cost: number
   last_unit_cost: number | null

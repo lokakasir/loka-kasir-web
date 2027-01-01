@@ -56,6 +56,8 @@ import {
 } from '@/lib/purchaseOrderLines'
 
 import BatchDraftInput from '@/components/pharmacy/BatchDraftInput'
+import SerialInput from '@/components/serials/SerialInput'
+import { parseSerials, useIsPhoneShop } from '@/lib/serials'
 import InvoiceScanButton, { InvoiceScanNotes } from '@/components/pharmacy/InvoiceScanButton'
 import { batchPayload, emptyBatch, type BatchDraft } from '@/lib/pharmacyBatches'
 import { INVOICE_SCAN_ENABLED, scanUnit, trustedMatch } from '@/lib/invoiceScan'
@@ -127,6 +129,9 @@ interface CreatePORow {
   stock_untracked?: boolean
   /** Lot dan kedaluwarsa (apotek, Pembelian langsung). */
   batches?: BatchDraft[]
+  /** IMEI per unit (konter HP, Pembelian langsung), satu per baris. */
+  track_serial?: boolean
+  serials?: string
   /** Nama di faktur bila barisnya berasal dari foto — untuk dicocokkan pemilik. */
   scanned_name?: string
 }
@@ -192,6 +197,7 @@ function CreatePOModal({
   const fieldId = useId()
   const { selected: activeOutlet } = useOutletStore()
   const isPharmacy = useIsPharmacy()
+  const phoneShop = useIsPhoneShop()
   const withExpiry = useTracksExpiry()
   const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const { can } = usePermissions()
@@ -297,6 +303,7 @@ function CreatePOModal({
       scanned_name: scanned?.name,
       batches: scanned?.batch_code || scanned?.expiry_date ? [{ ...emptyBatch(), code: scanned.batch_code, expiry: scanned.expiry_date }] : undefined,
       stock_untracked: !variant && !option.has_variant && !option.track_stock,
+      track_serial: option.track_serial,
     })
   }
 
@@ -402,6 +409,9 @@ function CreatePOModal({
     resetForm()
   }
 
+  /** Barang dari pembelian langsung sudah di tangan; PO biasa belum. */
+  const asksSerial = (row: CreatePORow) => phoneShop && direct && row.kind === 'product' && !!row.track_serial && !row.stock_untracked
+
   function handleSave() {
     if (!direct && !poNumber.trim()) { toast.error(t('poNumberRequired')); return }
     if (rows.length === 0) { toast.error(t('poItemRequired')); return }
@@ -420,8 +430,11 @@ function CreatePOModal({
       }
       const lots = direct && withExpiry && row.kind === 'product' && !row.stock_untracked ? batchPayload(row.batches ?? [], quantity, isPharmacy) : { batches: [] }
       if ('error' in lots) { toast.error(`${row.name}: ${t(lots.error)}`); return }
+      const imei = asksSerial(row) ? parseSerials(row.serials ?? '', quantity) : { serials: [] }
+      if ('error' in imei) { toast.error(`${row.name}: ${imei.error}`); return }
       items.push({
         ...(lots.batches.length ? { batches: lots.batches } : {}),
+        ...(imei.serials.length ? { serials: imei.serials } : {}),
         ...(row.kind === 'product'
           ? { product_id: row.product_id, variant_id: row.variant_id, unit_id: unit?.unitId, use_purchase_unit: unit?.purchaseUnit }
           : { raw_material_id: row.raw_material_id }),
@@ -657,6 +670,12 @@ function CreatePOModal({
                               onChange={batches => setRows(prev => prev.map(r => r._key === row._key ? { ...r, batches } : r))} />
                           </div>
                         )}
+                        {asksSerial(row) && (
+                          <div className="mt-2 min-w-64">
+                            <SerialInput value={row.serials ?? ''} max={Math.trunc(convertMaterialQuantity(parseNumericInput(row.quantity_ordered), rowFactor(row))) || 0} itemName={row.name}
+                              onChange={serials => setRows(prev => prev.map(r => r._key === row._key ? { ...r, serials } : r))} />
+                          </div>
+                        )}
                       </td>
                       <td data-label={t('labelUnit')} className="px-3 py-2 text-muted-foreground text-xs">
                         {row.units.length > 1 ? (
@@ -828,8 +847,10 @@ function ViewPOModal({
   const { can } = usePermissions()
   const canWrite = can(PERMS.INVENTORY_PURCHASE_ORDER)
   const isPharmacy = useIsPharmacy()
+  const phoneShop = useIsPhoneShop()
   const withExpiry = useTracksExpiry()
   const [receiveBatches, setReceiveBatches] = useState<Record<string, BatchDraft[]>>({})
+  const [receiveSerials, setReceiveSerials] = useState<Record<string, string>>({})
   const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const [showReceive, setShowReceive] = useState(false)
   const [receiveQtys, setReceiveQtys] = useState<Record<string, string>>({})
@@ -873,6 +894,8 @@ function ViewPOModal({
   })
 
   const unitOf = (item: POItem) => poItemUnitOptions(item).find(unit => unit.key === receiveUnits[item.id]) ?? defaultReceiveUnit(item, 0)
+
+  const takesSerials = (item: POItem) => phoneShop && isProductItem(item) && !!item.track_serial && !item.stock_untracked
 
   const takesBatches = (item: POItem) => withExpiry && isProductItem(item) && !item.stock_untracked
 
@@ -927,7 +950,9 @@ function ViewPOModal({
       }
       const lots = takesBatches(item) ? batchPayload(receiveBatches[item.id] ?? [], quantity, isPharmacy) : { batches: [] }
       if ('error' in lots) { toast.error(`${poItemName(item)}: ${t(lots.error)}`); return }
-      items.push({ item_id: item.id, quantity_received: quantity, unit_cost: parsedCost / factor, ...(lots.batches.length ? { batches: lots.batches } : {}) })
+      const imei = takesSerials(item) ? parseSerials(receiveSerials[item.id] ?? '', quantity) : { serials: [] }
+      if ('error' in imei) { toast.error(`${poItemName(item)}: ${imei.error}`); return }
+      items.push({ item_id: item.id, quantity_received: quantity, unit_cost: parsedCost / factor, ...(lots.batches.length ? { batches: lots.batches } : {}), ...(imei.serials.length ? { serials: imei.serials } : {}) })
     }
     if (items.some(item => !Number.isFinite(item.quantity_received) || item.quantity_received < 0 || !Number.isFinite(item.unit_cost) || item.unit_cost < 0) || !items.some(item => item.quantity_received > 0)) {
       toast.error(t('inputInvalidNumbers')); return
@@ -957,6 +982,7 @@ function ViewPOModal({
     setReceiveQtys(qtys)
     setReceiveCosts(costs)
     setReceiveBatches({})
+    setReceiveSerials({})
     setScan(null)
     setUpdateCost(true)
     setReceivedDate(todayISODate())
@@ -1221,6 +1247,12 @@ function ViewPOModal({
                         <div className="sm:col-span-12">
                           <BatchDraftInput withCode={isPharmacy} value={receiveBatches[item.id] ?? []} unit={item.unit_alias || 'pcs'} itemName={poItemName(item)}
                             onChange={next => setReceiveBatches(prev => ({ ...prev, [item.id]: next }))} />
+                        </div>
+                      )}
+                      {takesSerials(item) && (
+                        <div className="sm:col-span-12">
+                          <SerialInput value={receiveSerials[item.id] ?? ''} max={Math.trunc(convertMaterialQuantity(parseNumericInput(receiveQtys[item.id] ?? '0'), unitOf(item).factor)) || 0} itemName={poItemName(item)}
+                            onChange={next => setReceiveSerials(prev => ({ ...prev, [item.id]: next }))} />
                         </div>
                       )}
                     </div>

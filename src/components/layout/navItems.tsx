@@ -339,6 +339,16 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     group: 'daily',
+    labelKey: 'snMenu',
+    icon: <ShieldCheck size={15} />,
+    path: '/serials',
+    permission: PERMS.POS_CREATE_ORDER,
+    verticals: ['KONTER_HP'],
+    descriptionKey: 'snMenuDesc',
+    keywords: ['imei', 'garansi', 'klaim', 'nomor seri', 'serial number', 'warranty', 'stok hp'],
+  },
+  {
+    group: 'daily',
     labelKey: 'navKitchen',
     icon: <ClipboardList size={15} />,
     path: '/kitchen',

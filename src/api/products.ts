@@ -71,6 +71,8 @@ export interface VariantPayload {
   // ── Apotek ──────────────────────────────────────────────────────────────
   // Golongan obat; null berarti barang ini BUKAN obat. Golongan KERAS ke atas
   // menuntut data resep pada notanya — ditegakkan server.
+  track_serial?: boolean
+  warranty_days?: number
   drug_class?: string | null
   active_ingredient?: string | null
   bpom_registration?: string | null
@@ -135,6 +137,8 @@ export interface CreateProductPayload {
   // ── Apotek ──────────────────────────────────────────────────────────────
   // Golongan obat; null berarti barang ini BUKAN obat. Golongan KERAS ke atas
   // menuntut data resep pada notanya — ditegakkan server.
+  track_serial?: boolean
+  warranty_days?: number
   drug_class?: string | null
   active_ingredient?: string | null
   bpom_registration?: string | null
@@ -310,6 +314,8 @@ export interface UpdateProductPayload {
   image?: string | null
   variants?: (VariantPayload & { business_id: string })[]
   // ── Apotek ──────────────────────────────────────────────────────────────
+  track_serial?: boolean
+  warranty_days?: number
   drug_class?: string | null
   active_ingredient?: string | null
   bpom_registration?: string | null

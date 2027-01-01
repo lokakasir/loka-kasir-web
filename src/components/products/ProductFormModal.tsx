@@ -35,6 +35,7 @@ import { rowsToTiers, tierRowsError, tiersToRows, type TierRow } from '@/lib/pri
 import PriceOptionRows from '@/components/products/PriceOptionRows'
 import { optionRowsError, optionsToRows, rowsToOptions, type PriceOptionRow } from '@/lib/priceOptions'
 import { usePermissions } from '@/hooks/usePermissions'
+import { isPhoneShop, warrantyChoices, warrantyLength } from '@/lib/serials'
 import { t } from '@/lib/i18n'
 import { getSuppliers } from '@/api/suppliers'
 import { getOutletStockOne } from '@/api/stock'
@@ -294,6 +295,7 @@ export default function ProductFormModal({
   // penandanya tanpa siapa pun menekan apa pun.
   const isPharmacy =
     business?.business_vertical?.code?.toUpperCase() === 'APOTEK'
+  const phoneShop = isPhoneShop(business?.business_vertical?.code)
   const showPharmacyFields = isPharmacy || Boolean(editProduct?.drug_class)
 
   // Keterangan untuk surat pesanan dan SIPNAP, disimpan terpisah dari produk.
@@ -332,6 +334,8 @@ export default function ProductFormModal({
   const [sku, setSku] = useState(() => generateRandomSKU())
   const [barcodes, setBarcodes] = useState<string[]>([])
   const [trackStock, setTrackStock] = useState(false)
+  const [trackSerial, setTrackSerial] = useState(false)
+  const [warrantyDays, setWarrantyDays] = useState(0)
   const menuStockCounted = hasVariant ? variantRows.some(r => r.track_stock) : trackStock
   const recipe = useQuery({
     queryKey: ['product-bom', editProduct?.id],
@@ -495,6 +499,8 @@ export default function ProductFormModal({
       setSku(editProduct.sku ?? generateRandomSKU())
       setBarcodes(editProduct.barcodes ?? [])
       setTrackStock(editProduct.track_stock)
+      setTrackSerial(editProduct.track_serial ?? false)
+      setWarrantyDays(editProduct.warranty_days ?? 0)
       setUnitId(editProduct.unit?.id ?? '')
       setTaxId(editProduct.tax?.id ?? '')
       setIsActive(editProduct.is_active)
@@ -583,7 +589,7 @@ export default function ProductFormModal({
     setImagePreview(''); setImageBase64(''); setCropSrc(''); setHasVariant(false)
     setVariantTypes([{ typeName: '', options: [''] }]); setVariantRows([])
     setBasePrice(''); setSellPrice(''); setPriceTiers([]); setPriceOptions([]); setPerOutletPrice(false)
-    setSku(generateRandomSKU()); setBarcodes([]); setTrackStock(false)
+    setSku(generateRandomSKU()); setBarcodes([]); setTrackStock(false); setTrackSerial(false); setWarrantyDays(0)
     setGlobalInitialStock(''); setGlobalMinStock('')
     setPerOutletStock(false)
     setUnitId(''); setTaxId(''); setIsActive(true); setIsAvailable(true); setIsCookable(false); setIsQueueService(null); setExcludeFromStaffSales(false); setCommissionType('NONE'); setCommissionValue(''); setIsPreOrder(false); setPreOrderDays(''); setIsOpenPrice(false); setPriceFromExtras(false); setStockProduced(false); setModifierGroupIds([])
@@ -827,6 +833,7 @@ export default function ProductFormModal({
           sku: !hasVariant ? (sku || null) : null,
           barcodes,
           track_stock: !hasVariant ? trackStock : undefined,
+          ...(phoneShop ? { track_serial: trackSerial, warranty_days: warrantyDays } : {}),
           is_active: isActive,
           is_available: isAvailable,
           is_cookable: isCookable && !(asksQueueService && isQueueService),
@@ -889,6 +896,7 @@ export default function ProductFormModal({
           sku: !hasVariant ? sku : undefined,
           barcodes,
           track_stock: !hasVariant ? trackStock : undefined,
+          ...(phoneShop ? { track_serial: trackSerial, warranty_days: warrantyDays } : {}),
           is_active: isActive,
           is_available: isAvailable,
           is_cookable: isCookable && !(asksQueueService && isQueueService),
@@ -1632,6 +1640,25 @@ export default function ProductFormModal({
                 </div>
               )}
             </div>
+
+            {phoneShop && !isWeightBased && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-muted-foreground">{t('snMenu')}</p>
+                {/* IMEI dihitung terhadap stok, jadi stoknya ikut dilacak. */}
+                <Toggle checked={trackSerial} onChange={v => { setTrackSerial(v); if (v && !hasVariant) setTrackStock(true) }}
+                  label={t('snTrack')} hint={t('snTrackHint')} />
+                <div>
+                  <p className="mb-2 text-sm font-medium">{t('snWarrantyLength')}</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('snWarrantyLength')}>
+                    {warrantyChoices(warrantyDays).map(days => (
+                      <button key={days} type="button" aria-pressed={days === warrantyDays} onClick={() => setWarrantyDays(days)}
+                        className={`min-h-9 rounded-lg border px-3 text-sm ${days === warrantyDays ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{warrantyLength(days)}</button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('snWarrantyLengthHint')}</p>
+                </div>
+              </div>
+            )}
 
             {showPharmacyFields && (
               <div className="space-y-3">

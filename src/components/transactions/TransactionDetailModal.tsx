@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import { fieldValueText } from '@/lib/fieldValue'
 import { useQuery } from '@tanstack/react-query'
-import { Utensils, CreditCard, Pin, Replay as RotateCcw, XCircle, Trash as Trash2 } from '@/components/icons/loka'
+import { Utensils, CreditCard, Pin, Smartphone, Replay as RotateCcw, XCircle, Trash as Trash2 } from '@/components/icons/loka'
 import Modal from '@/components/ui/Modal'
+import { Button } from '@/components/ui/button'
+import BillSerialsModal from '@/components/serials/BillSerialsModal'
+import { unitsPerLine, useIsPhoneShop } from '@/lib/serials'
 import Badge from '@/components/ui/Badge'
 import { getTransactionById } from '@/api/transactions'
 import PreOrderPanel from '@/components/transactions/PreOrderPanel'
 import type { Transaction, TransactionItem, KitchenStatus } from '@/types'
-import { formatCurrency, formatDateTime, modifierLabel, transactionProfit } from '@/lib/utils'
+import { formatCurrency, formatDate, formatDateTime, modifierLabel, transactionProfit } from '@/lib/utils'
 import { formatStockQuantity, formatQuantity } from '@/lib/money'
 import { mapUrl } from '@/lib/geoPoint'
 import { usePermissions, PERMS } from '@/hooks/usePermissions'
@@ -79,6 +83,10 @@ export default function TransactionDetailModal({
   })
 
   const tx = detail?.data?.data
+  const phoneShop = useIsPhoneShop()
+  const [fillingSerials, setFillingSerials] = useState(false)
+  const lineUnits = unitsPerLine(tx?.items ?? [], tx?.units ?? [])
+  const canFillSerials = phoneShop && !tx?.is_canceled && !tx?.is_refunded && !!tx?.items?.some(i => i.serial_product_id)
 
   return (
     <Modal open={!!transactionId} onClose={onClose} title={t('txDetailTitle')} size="lg">
@@ -136,6 +144,8 @@ export default function TransactionDetailModal({
                   {item.note?.trim() && (
                     <p className="text-xs italic text-muted-foreground mt-0.5">{item.note.trim()}</p>
                   )}
+                  {lineUnits[i].serials.map(serial => <p key={serial} className="text-xs tabular-nums text-foreground mt-0.5">{t('snReceiptSerial', { serial })}</p>)}
+                  {lineUnits[i].until && <p className="text-xs text-muted-foreground mt-0.5">{t('snReceiptWarranty', { date: formatDate(lineUnits[i].until) })}</p>}
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-xs text-muted-foreground">{lineQuantity(item)}</p>
                     {item.kitchen_status && kitchenBadge(item.kitchen_status)}
@@ -286,6 +296,9 @@ export default function TransactionDetailModal({
               ))}
             </div>
           )}
+
+          {canFillSerials && <Button variant="outline" className="w-full" onClick={() => setFillingSerials(true)}><Smartphone />{t('snBillEdit')}</Button>}
+          {fillingSerials && <BillSerialsModal tx={tx} onClose={() => setFillingSerials(false)} />}
 
           {/* Actions */}
           {!tx.is_canceled && !tx.is_refunded && tx.payment_status === 'paid' && (
