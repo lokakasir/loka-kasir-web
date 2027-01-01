@@ -2634,6 +2634,7 @@ export const en: Catalog = {
   crrConnect: 'Connect',
   crrChecking: 'Checking…',
   crrCouriers: 'Couriers offered',
+  crrCouriersHint: 'Only couriers that are also active in Biteship, under Courier Integration, are shown to buyers.',
   crrWebhook: 'Webhook address',
   crrWebhookHint: 'Paste it in Biteship under Integrations, Webhook, for the order.status event. Without it, courier status still updates when the order is open at the register.',
   crrCopy: 'Copy',

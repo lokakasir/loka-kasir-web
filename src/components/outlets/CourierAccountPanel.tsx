@@ -121,6 +121,7 @@ export default function CourierAccountPanel({ inputCls }: { inputCls: string }) 
                 )
               })}
             </div>
+            <p className="text-xs text-muted-foreground mt-1">{t('crrCouriersHint')}</p>
           </fieldset>
           {account.webhook_url && (
             <div>

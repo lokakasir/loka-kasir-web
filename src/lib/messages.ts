@@ -2671,6 +2671,7 @@ export const id = {
   crrConnect: 'Sambungkan',
   crrChecking: 'Memeriksa…',
   crrCouriers: 'Kurir yang ditawarkan',
+  crrCouriersHint: 'Yang muncul ke pembeli hanya kurir yang juga sudah aktif di Biteship, menu Courier Integration.',
   crrWebhook: 'Alamat webhook',
   crrWebhookHint: 'Tempel di Biteship, menu Integrasi, Webhook, untuk event order.status. Tanpa ini status kurir tetap diperbarui saat pesanannya dibuka di kasir.',
   crrCopy: 'Salin',
