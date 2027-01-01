@@ -17,6 +17,7 @@ export interface SerialProduct {
 export interface SerialUnit {
   id: string
   serial: string
+  serial2?: string | null
   outlet_id: string
   outlet_name: string
   product_id: string
@@ -33,10 +34,26 @@ export interface TransactionUnit {
   product_id: string
   variant_id: string | null
   serial: string | null
+  serial2?: string | null
   quantity: number
   warranty_days: number
   warranty_until: string | null
   returned_at: string | null
+}
+
+/** HP lama pembeli yang memotong nota (tukar tambah). */
+export interface TradeIn {
+  id: string
+  product_name: string
+  variant_name: string | null
+  serial: string
+  serial2?: string | null
+  value: number
+  /** Bagian yang memotong tagihan; sisanya dibayar toko dari laci. */
+  credit: number
+  cash_out: number
+  note: string
+  status: 'TAKEN' | 'RETURNED' | 'CASHED'
 }
 
 export interface SoldUnit extends TransactionUnit {

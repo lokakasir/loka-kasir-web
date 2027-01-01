@@ -5,7 +5,7 @@ import { Utensils, CreditCard, Pin, Smartphone, Replay as RotateCcw, XCircle, Tr
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/button'
 import BillSerialsModal from '@/components/serials/BillSerialsModal'
-import { unitsPerLine, useIsPhoneShop } from '@/lib/serials'
+import { unitName, unitSerials, unitsPerLine, useIsPhoneShop } from '@/lib/serials'
 import Badge from '@/components/ui/Badge'
 import { getTransactionById } from '@/api/transactions'
 import PreOrderPanel from '@/components/transactions/PreOrderPanel'
@@ -281,6 +281,24 @@ export default function TransactionDetailModal({
               </>
             )}
           </div>
+
+          {tx.trade_ins?.map(x => (
+            <div key={x.id} className="overflow-hidden rounded-xl border border-border">
+              <div className="flex items-center gap-2 bg-muted px-4 py-2.5">
+                <Smartphone size={12} className="text-muted-foreground" />
+                <span className="text-xs font-semibold text-muted-foreground">{t('tiTitle')}</span>
+              </div>
+              <div className="space-y-1 border-t border-border px-4 py-2.5 text-sm">
+                <p className="font-medium text-foreground">{unitName(x)}</p>
+                <p className="text-xs tabular-nums text-muted-foreground">{t('snReceiptSerial', { serial: unitSerials(x) })}</p>
+                {x.note && <p className="text-xs text-muted-foreground">{x.note}</p>}
+                {([[t('tiValue'), x.value], [t('tiCredit'), x.credit], [t('tiCashOut'), x.cash_out]] as const).filter(([, amount]) => amount > 0).map(([label, amount]) => (
+                  <div key={label} className="flex justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{formatCurrency(amount)}</span></div>
+                ))}
+                {x.status !== 'TAKEN' && <p className="text-xs font-medium text-warning">{t(x.status === 'RETURNED' ? 'tiReturned' : 'tiCashed')}</p>}
+              </div>
+            </div>
+          ))}
 
           {/* Payment breakdown */}
           {tx.payments && tx.payments.length > 0 && (

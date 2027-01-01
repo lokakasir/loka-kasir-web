@@ -5,7 +5,7 @@ import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/button'
 import SerialInput from '@/components/serials/SerialInput'
 import { setTransactionSerials, type SerialUnitInput } from '@/api/serials'
-import { parseSerials } from '@/lib/serials'
+import { parseSerials, unitSerials } from '@/lib/serials'
 import { getErrorMessage } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import type { Transaction } from '@/types'
@@ -20,7 +20,7 @@ export default function BillSerialsModal({ tx, onClose }: { tx: Transaction; onC
       if (!item.serial_product_id || !ref) continue
       const line = byRef.get(ref) ?? {
         productId: item.serial_product_id, variantId: ref === item.serial_product_id ? null : ref, name: item.name, slots: 0,
-        text: (tx.units ?? []).filter(u => u.serial && !u.returned_at && (u.variant_id ?? u.product_id) === ref).map(u => u.serial).join('\n'),
+        text: (tx.units ?? []).filter(u => u.serial && !u.returned_at && (u.variant_id ?? u.product_id) === ref).map(u => unitSerials(u, '/')).join('\n'),
       }
       line.slots += item.quantity * Math.max(item.unit_conversion ?? 1, 1)
       byRef.set(ref, line)

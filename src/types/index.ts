@@ -1,4 +1,4 @@
-import type { TransactionUnit } from '@/api/serials'
+import type { TradeIn, TransactionUnit } from '@/api/serials'
 // ─── Base ──────────────────────────────────────────────────────────────────
 export interface ApiResponse<T> {
   status: boolean
@@ -754,6 +754,8 @@ export interface Transaction {
   field_values: TransactionFieldValue[] | null
   /** IMEI dan garansi barang di nota ini (konter HP). */
   units?: TransactionUnit[] | null
+  /** HP lama pembeli yang memotong nota ini. */
+  trade_ins?: TradeIn[] | null
   /** Tahap cucian yang sedang dikerjakan: wash, iron, atau pack. */
   work_step?: string | null
   order_type: OrderType

@@ -18,7 +18,7 @@ import {
 import { useDebounce } from '@/hooks/useDebounce'
 import { usePermissions, PERMS } from '@/hooks/usePermissions'
 import { confirmDialog } from '@/lib/confirm'
-import { parseSerials, unitName, warrantyText } from '@/lib/serials'
+import { parseSerials, unitName, unitSerials, warrantyText } from '@/lib/serials'
 import { formatDate, getErrorMessage } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { useAuthStore } from '@/store/authStore'
@@ -101,7 +101,7 @@ function StockModal({ product: p, outletId, onClose, onHistory }: { product: Ser
                 {stock.data.map(u => (
                   <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                     <div className="min-w-0">
-                      <button type="button" onClick={() => onHistory(u.serial)} className="text-sm font-semibold tabular-nums text-foreground hover:underline">{u.serial}</button>
+                      <button type="button" onClick={() => onHistory(u.serial)} className="text-sm font-semibold tabular-nums text-left text-foreground hover:underline">{unitSerials(u)}</button>
                       <p className="text-xs text-muted-foreground">{[t('snCameIn', { date: formatDate(u.created_at) }), u.po_number].filter(Boolean).join(' · ')}</p>
                     </div>
                     {canEdit && <DeleteButton onClick={async () => {
@@ -125,7 +125,7 @@ function SoldRow({ sold: s, inHistory, onHistory }: { sold: SoldUnit; inHistory?
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
       <div className="min-w-0 flex-1 basis-60">
         {!inHistory && <p className="text-sm font-semibold text-foreground">{unitName(s)}</p>}
-        {!inHistory && s.serial && <p className={`${sub} tabular-nums`}>{s.serial}</p>}
+        {!inHistory && s.serial && <p className={`${sub} tabular-nums`}>{unitSerials(s)}</p>}
         <p className={inHistory ? 'text-sm font-semibold text-foreground' : sub}>{meta}</p>
         <p className={`text-sm ${s.warranty_active && !returned ? 'font-medium text-success' : 'text-muted-foreground'}`}>
           {returned ? t('snReturned') : warrantyText(s.warranty_until, s.warranty_active)}
@@ -286,7 +286,7 @@ export default function SerialsPage() {
           <li key={u.id}>
             <button type="button" className={rowButton} onClick={() => setHistory(u.serial)}>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold tabular-nums text-foreground">{u.serial}</span>
+                <span className="block text-sm font-semibold tabular-nums text-foreground">{unitSerials(u)}</span>
                 <span className={`block ${sub}`}>{[unitName(u), u.outlet_name].filter(Boolean).join(' · ')}</span>
               </span>
               <ChevronRight className="shrink-0 text-muted-foreground" />

@@ -26,6 +26,9 @@ vi.mock('@/lib/axios', () => {
     if (url === '/transaction/t1') return { transaction_id: 't1', bill_number: 'INV-1', created_at: '2026-12-21T03:00:00Z', payment_status: 'paid', items: [
       { id: 'i1', item_type: 'PRODUCT', reference_id: 'p1', serial_product_id: 'p1', name: 'Redmi Note 14', quantity: 2, unit_conversion: 1, total: 5398000, attributes: [] },
     ], units: [unit], final_price: 5398000 }
+    if (url === '/transaction/t2') return { transaction_id: 't2', bill_number: 'INV-2', created_at: '2027-01-02T03:00:00Z', payment_status: 'paid', items: [], units: [], final_price: 2000000, trade_ins: [
+      { id: 'ti1', product_name: 'iPhone 11 Bekas', variant_name: null, serial: A, serial2: '490154203237518', value: 2500000, credit: 2000000, cash_out: 500000, note: '', status: 'TAKEN' },
+    ] }
     if (url === '/outlet-stock/all') return [
       { id: 'os1', outlet_id: 'o1', product_id: 'p1', quantity: 5, is_available: true, product: { id: 'p1', name: 'Redmi Note 14', track_stock: true, track_serial: true } },
       { id: 'os2', outlet_id: 'o1', product_id: 'p2', quantity: 9, is_available: true, product: { id: 'p2', name: 'Charger 25W', track_stock: true, track_serial: false } },
@@ -42,6 +45,7 @@ vi.mock('@/lib/axios', () => {
 import { t } from '@/lib/i18n'
 import { mistypedSerials, parseSerials, unitsPerLine, warrantyChoices, warrantyLength } from '@/lib/serials'
 import TransactionDetailModal from '@/components/transactions/TransactionDetailModal'
+import TransactionRefundModal from '@/components/transactions/TransactionRefundModal'
 import { useAuthStore } from '@/store/authStore'
 import { useOutletStore } from '@/store/outletStore'
 import StockCurrentPage from './inventory/StockCurrentPage'
@@ -86,6 +90,12 @@ describe('nomor seri', () => {
     expect(mistypedSerials(`${A}\n356938035643808\nSN-77`)).toEqual(['356938035643808'])
   })
 
+  it('HP dua SIM satu baris, dan kedua nomornya tidak boleh terulang', () => {
+    expect(parseSerials(`${A} / ${B}`, 1)).toEqual({ serials: [`${A}/${B}`] })
+    expect(parseSerials(`${A}/${B}\n${B}`)).toEqual({ error: t('snDuplicate', { serial: B }) })
+    expect(parseSerials('SN/1234')).toEqual({ serials: ['SN1234'] })
+  })
+
   it('barang yang sama di dua baris tidak mengulang IMEI-nya', () => {
     const unit = (id: string, serial: string | null) => ({ id, product_id: 'p1', variant_id: null, serial, quantity: 1, warranty_days: 7, warranty_until: '2027-01-08', returned_at: null })
     const lines = unitsPerLine([{ reference_id: 'p1', quantity: 1 }, { reference_id: 'p1', quantity: 1 }, { reference_id: 'x', quantity: 1 }], [unit('1', A), unit('2', B)])
@@ -96,6 +106,24 @@ describe('nomor seri', () => {
   it('garansi yang tidak lazim tetap bisa dipilih', () => {
     expect(warrantyChoices(14)).toContain(14)
     expect([0, 14, 30, 365].map(warrantyLength)).toEqual([t('snWarrantyNone'), t('snDays', { count: 14 }), t('snMonths', { count: 1 }), t('snYears', { count: 1 })])
+  })
+})
+
+describe('tukar tambah', () => {
+  it('tampil di detail nota', async () => {
+    await render(<TransactionDetailModal transactionId="t2" onClose={() => undefined} onRefund={() => undefined} onCancel={() => undefined} onDelete={() => undefined} />)
+    expect(text()).toContain('iPhone 11 Bekas')
+    expect(text()).toContain(`${A} / ${B}`)
+    expect(text()).toContain(t('tiCashOut'))
+  })
+
+  it('refund menanyakan nasib HP lama', async () => {
+    await render(<TransactionRefundModal transactionId="t2" onClose={() => undefined} onSuccess={() => undefined} />)
+    expect(text()).toContain('500.000')
+    await type('Batal beli')
+    await click(Array.from(document.querySelectorAll<HTMLInputElement>('input[type=radio]'))[1])
+    await click(button(t('txRefundAction')))
+    expect(sent('put', '/transaction/refund/t2')).toEqual([{ reason: 'Batal beli', trade_in: 'cash' }])
   })
 })
 

@@ -11,7 +11,17 @@ export const useIsPhoneShop = () => useAuthStore(s => isPhoneShop(s.user?.busine
 /** Sama dengan `entity.CareKey` di server: huruf besar dan angka saja. */
 export const cleanSerial = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-const split = (text: string) => text.split(/[\n\r\t,;]+/).map(cleanSerial).filter(Boolean)
+/** Satu HP satu isian; HP dua SIM ditulis "IMEI1/IMEI2". Garis miring di nomor seri lain diabaikan, sama dengan server. */
+function serialEntry(raw: string) {
+  const parts = raw.split('/').map(cleanSerial)
+  if (parts.length !== 2 || !parts.every(p => /^\d{14,16}$/.test(p))) return cleanSerial(raw)
+  return parts[0] === parts[1] ? parts[0] : parts.join('/')
+}
+
+const split = (text: string) => text.split(/[\n\r\t,;]+/).map(serialEntry).filter(Boolean)
+
+/** Kedua IMEI sebuah unit, untuk ditampilkan atau diisikan lagi. */
+export const unitSerials = (u: { serial: string | null; serial2?: string | null }, separator = ' / ') => [u.serial, u.serial2].filter(Boolean).join(separator)
 
 export const countSerials = (text: string) => split(text).length
 
@@ -26,15 +36,16 @@ function luhn(digits: string) {
 }
 
 /** 15 angka yang angka pemeriksanya tidak cocok: hampir pasti salah ketik. */
-export const mistypedSerials = (text: string) => split(text).filter(s => /^\d{15}$/.test(s) && !luhn(s))
+export const mistypedSerials = (text: string) => split(text).flatMap(s => s.split('/')).filter(s => /^\d{15}$/.test(s) && !luhn(s))
 
 /** Isi kotak IMEI → daftar bersih, atau kalimat masalahnya. */
 export function parseSerials(text: string, max?: number): { serials: string[] } | { error: string } {
-  const serials: string[] = []
-  for (const serial of split(text)) {
+  const serials = split(text)
+  const seen = new Set<string>()
+  for (const serial of serials.flatMap(s => s.split('/'))) {
     if (serial.length < 4 || serial.length > 40) return { error: t('snBadLength', { serial }) }
-    if (serials.includes(serial)) return { error: t('snDuplicate', { serial }) }
-    serials.push(serial)
+    if (seen.has(serial)) return { error: t('snDuplicate', { serial }) }
+    seen.add(serial)
   }
   if (max !== undefined && serials.length > max) return { error: t('snFull', { max }) }
   return { serials }
@@ -57,7 +68,7 @@ export function unitsPerLine(items: { reference_id: string | null; quantity: num
     const mine = left.filter(u => (u.variant_id ?? u.product_id) === item.reference_id)
     const serials = mine.filter(u => u.serial).slice(0, item.quantity * Math.max(item.unit_conversion ?? 1, 1))
     for (const u of serials) left.splice(left.indexOf(u), 1)
-    return { serials: serials.map(u => u.serial!), until: (serials[0] ?? mine[0])?.warranty_until ?? null }
+    return { serials: serials.map(u => unitSerials(u)), until: (serials[0] ?? mine[0])?.warranty_until ?? null }
   })
 }
 

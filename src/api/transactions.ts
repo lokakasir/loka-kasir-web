@@ -72,8 +72,8 @@ export const getSoldProducts = (params?: Record<string, unknown>) =>
  * Server juga akan menolak refund (403) bila outletnya menyalakan
  * "wajib PIN untuk void" dan tidak ada otorisasi supervisor yang menyertai.
  */
-export const refundTransaction = (id: string, reason: string) =>
-  api.put<ApiResponse<Transaction>>(`/transaction/refund/${id}`, { reason })
+export const refundTransaction = (id: string, reason: string, tradeIn?: 'cash') =>
+  api.put<ApiResponse<Transaction>>(`/transaction/refund/${id}`, { reason, trade_in: tradeIn })
 
 /** Sama seperti [refundTransaction]: kuncinya `reason`, bukan `canceled_reason`. */
 export const cancelTransaction = (id: string, reason: string) =>
