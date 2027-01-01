@@ -119,6 +119,7 @@ function StockModal({ product: p, outletId, onClose, onHistory }: { product: Ser
 
 function SoldRow({ sold: s, inHistory, onHistory }: { sold: SoldUnit; inHistory?: boolean; onHistory?: (serial: string) => void }) {
   const [claiming, setClaiming] = useState(false)
+  const returned = s.status === 'RETURNED'
   const meta = [formatDate(s.sold_at), s.customer_name, s.outlet_name].filter(Boolean).join(' · ')
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
@@ -126,13 +127,13 @@ function SoldRow({ sold: s, inHistory, onHistory }: { sold: SoldUnit; inHistory?
         {!inHistory && <p className="text-sm font-semibold text-foreground">{unitName(s)}</p>}
         {!inHistory && s.serial && <p className={`${sub} tabular-nums`}>{s.serial}</p>}
         <p className={inHistory ? 'text-sm font-semibold text-foreground' : sub}>{meta}</p>
-        <p className={`text-sm ${s.warranty_active && !s.returned_at ? 'font-medium text-success' : 'text-muted-foreground'}`}>
-          {s.returned_at ? t('snReturned') : warrantyText(s.warranty_until, s.warranty_active)}
+        <p className={`text-sm ${s.warranty_active && !returned ? 'font-medium text-success' : 'text-muted-foreground'}`}>
+          {returned ? t('snReturned') : warrantyText(s.warranty_until, s.warranty_active)}
         </p>
         {s.open_claims > 0 && <p className="text-sm font-semibold text-warning">{t('snClaimRunning')}</p>}
       </div>
       <div className="-mx-3 flex flex-wrap items-center sm:mr-0">
-        {!s.returned_at && s.open_claims === 0 && <ActionButton onClick={() => setClaiming(true)}>{t('snClaimCreate')}</ActionButton>}
+        {!returned && s.open_claims === 0 && <ActionButton onClick={() => setClaiming(true)}>{t('snClaimCreate')}</ActionButton>}
         {onHistory && s.serial && <ActionButton onClick={() => onHistory(s.serial!)}>{t('snHistory')}</ActionButton>}
         <Link className="inline-flex min-h-10 items-center px-3 text-sm font-medium text-primary hover:underline" to={billLink(s)}>{t('snOpenBill')}</Link>
       </div>

@@ -49,6 +49,8 @@ export interface SoldUnit extends TransactionUnit {
   customer_name: string
   customer_phone: string
   warranty_active: boolean
+  /** RETURNED juga untuk nota yang direfund seluruhnya; returned_at-nya kosong. */
+  status: 'SOLD' | 'RETURNED'
   open_claims: number
 }
 

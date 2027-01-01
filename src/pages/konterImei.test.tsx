@@ -14,12 +14,13 @@ vi.mock('lottie-react', () => ({ default: () => null }))
 vi.mock('@/lib/axios', () => {
   const A = '356938035643809'
   const unit = { id: 'u1', product_id: 'p1', variant_id: null, serial: A, quantity: 1, warranty_days: 30, warranty_until: '2027-01-20', returned_at: null }
-  const sold = { ...unit, product_name: 'Redmi Note 14', variant_name: null, transaction_id: 't1', bill_number: 'INV-1', sold_at: '2026-12-21T03:00:00Z', outlet_name: 'Pusat', customer_name: 'Rina', customer_phone: '081234567890', warranty_active: true, open_claims: 0 }
+  const sold = { ...unit, product_name: 'Redmi Note 14', variant_name: null, transaction_id: 't1', bill_number: 'INV-1', sold_at: '2026-12-21T03:00:00Z', outlet_name: 'Pusat', customer_name: 'Rina', customer_phone: '081234567890', warranty_active: true, status: 'SOLD', open_claims: 0 }
+  const refunded = { ...sold, id: 'u9', bill_number: 'INV-9', customer_name: 'Dodi', warranty_active: false, status: 'RETURNED' }
   const claim = { id: 'c1', unit_id: 'u1', transaction_id: 't1', bill_number: 'INV-1', product_name: 'Redmi Note 14', variant_name: null, serial: A, customer_name: 'Rina', customer_phone: '081234567890', warranty_until: '2027-01-20', complaint: 'Layar bergaris', resolution: '', status: 'OPEN', created_at: '2026-12-28T03:00:00Z', closed_at: null }
   const byUrl = (url: string): unknown => {
     if (url === '/serials/products') return [{ product_id: 'p1', product_name: 'Redmi Note 14', variant_id: null, variant_name: null, stock: 5, registered: 3 }]
     if (url === '/serials/stock') return [{ id: 's1', serial: '352099001761481', outlet_id: 'o1', outlet_name: 'Pusat', product_id: 'p1', product_name: 'Redmi Note 14', variant_id: null, variant_name: null, po_number: 'PO-7', created_at: '2026-12-20T03:00:00Z' }]
-    if (url === '/serials/sold') return [sold]
+    if (url === '/serials/sold') return [sold, refunded]
     if (url === '/serials/claims') return [claim]
     if (url === '/serials/history') return { serial: A, stock: null, sales: [sold], claims: [claim], visits: null }
     if (url === '/transaction/t1') return { transaction_id: 't1', bill_number: 'INV-1', created_at: '2026-12-21T03:00:00Z', payment_status: 'paid', items: [
@@ -105,6 +106,9 @@ describe('IMEI & garansi', () => {
   it('membuat klaim lalu menutupnya dengan hasil', async () => {
     await render(<SerialsPage />)
     await click(button(t('snTabSold')))
+    const refunded = Array.from(document.querySelectorAll('li')).find(li => li.textContent?.includes('Dodi'))!
+    expect(refunded.textContent).toContain(t('snReturned'))
+    expect(refunded.textContent).not.toContain(t('snClaimCreate'))
     await click(button(t('snClaimCreate')))
     await type('Layar bergaris')
     await click(button(t('actionSave')))

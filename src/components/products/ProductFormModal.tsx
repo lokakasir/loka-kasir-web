@@ -1346,6 +1346,25 @@ export default function ProductFormModal({
         {/* ── Tab 3: Inventori ──────────────────────────────────────────── */}
         {tab === 3 && (
           <div className="space-y-5">
+            {phoneShop && !isWeightBased && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-muted-foreground">{t('snMenu')}</p>
+                {/* IMEI dihitung terhadap stok, jadi stoknya ikut dilacak. */}
+                <Toggle checked={trackSerial} onChange={v => { setTrackSerial(v); if (v && !hasVariant) setTrackStock(true) }}
+                  label={t('snTrack')} hint={t('snTrackHint')} />
+                <div>
+                  <p className="mb-2 text-sm font-medium">{t('snWarrantyLength')}</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('snWarrantyLength')}>
+                    {warrantyChoices(warrantyDays).map(days => (
+                      <button key={days} type="button" aria-pressed={days === warrantyDays} onClick={() => setWarrantyDays(days)}
+                        className={`min-h-9 rounded-lg border px-3 text-sm ${days === warrantyDays ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{warrantyLength(days)}</button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('snWarrantyLengthHint')}</p>
+                </div>
+              </div>
+            )}
+
             {!hasVariant && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1640,25 +1659,6 @@ export default function ProductFormModal({
                 </div>
               )}
             </div>
-
-            {phoneShop && !isWeightBased && (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold text-muted-foreground">{t('snMenu')}</p>
-                {/* IMEI dihitung terhadap stok, jadi stoknya ikut dilacak. */}
-                <Toggle checked={trackSerial} onChange={v => { setTrackSerial(v); if (v && !hasVariant) setTrackStock(true) }}
-                  label={t('snTrack')} hint={t('snTrackHint')} />
-                <div>
-                  <p className="mb-2 text-sm font-medium">{t('snWarrantyLength')}</p>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('snWarrantyLength')}>
-                    {warrantyChoices(warrantyDays).map(days => (
-                      <button key={days} type="button" aria-pressed={days === warrantyDays} onClick={() => setWarrantyDays(days)}
-                        className={`min-h-9 rounded-lg border px-3 text-sm ${days === warrantyDays ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{warrantyLength(days)}</button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{t('snWarrantyLengthHint')}</p>
-                </div>
-              </div>
-            )}
 
             {showPharmacyFields && (
               <div className="space-y-3">
