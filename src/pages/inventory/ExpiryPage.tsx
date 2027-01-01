@@ -45,7 +45,7 @@ function ExpiryChip({ date }: { date: string }) {
  *  "12 batch" tidak menggerakkan siapa pun; "Rp 3.480.000 akan hangus dalam 90
  *  hari" menggerakkan. Karena itu angka rupiahnya yang dibesarkan. */
 function SummaryTile({ label, value, count, tone }: {
-  label: string; value: number; count: number; tone: 'red' | 'orange'
+  label: string; value: number; count: string; tone: 'red' | 'orange'
 }) {
   const cls = tone === 'red'
     ? 'border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
@@ -54,7 +54,7 @@ function SummaryTile({ label, value, count, tone }: {
     <div className={`rounded-xl border p-4 ${cls}`}>
       <p className="text-xs font-semibold">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-foreground">{formatCurrency(value)}</p>
-      <p className="text-xs text-muted-foreground">{formatQuantity(count)} batch</p>
+      <p className="text-xs text-muted-foreground">{count}</p>
     </div>
   )
 }
@@ -70,6 +70,8 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
   unbatched?: number
 }) {
   const qc = useQueryClient()
+  // Selain apotek, barangnya cukup dicatat tanggalnya; server membentuk kodenya.
+  const withCode = useIsPharmacy()
   const [editing, setEditing] = useState<ProductBatch | null>(null)
   const [code, setCode] = useState('')
   const [expiry, setExpiry] = useState('')
@@ -101,12 +103,12 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
   const save = useMutation({
     mutationFn: async () => {
       if (editing) {
-        await updateBatch(editing.id, { batch_code: code, expiry_date: expiry, note })
+        await updateBatch(editing.id, { batch_code: withCode ? code : '', expiry_date: expiry, note })
         return
       }
       await receiveBatch(outletId, {
         product_id: productId,
-        batch_code: code,
+        batch_code: withCode ? code : '',
         expiry_date: expiry,
         quantity: Number(quantity),
         note: note || undefined,
@@ -133,17 +135,17 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
   })
 
   return (
-    <Modal open={open} onClose={() => { reset(); onClose() }} title={`${t('pharmBatchTitle')} — ${productName}`}>
+    <Modal open={open} onClose={() => { reset(); onClose() }} title={`${t(withCode ? 'pharmBatchTitle' : 'expModalTitle')}: ${productName}`}>
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          {withCode && <div>
             <p className="text-sm font-medium mb-1">{t('pharmBatchCode')}</p>
             <input className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
               value={code} onChange={e => setCode(e.target.value)} placeholder="A23F" />
-          </div>
+          </div>}
           <div>
             <p className="text-sm font-medium mb-1">{t('pharmExpiryDate')}</p>
-            <input type="date" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            <input type="date" aria-label={t('pharmExpiryDate')} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
               value={expiry} onChange={e => setExpiry(e.target.value)} />
           </div>
         </div>
@@ -155,12 +157,12 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
               value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" />
             <label className="mt-2 flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={existing} onChange={e => setExisting(e.target.checked)} />
-              <span>{t('apkExistingStock')}<span className="block text-xs text-muted-foreground">{t('apkExistingStockHint')}</span></span>
+              <span>{t(withCode ? 'apkExistingStock' : 'expOnShelf')}<span className="block text-xs text-muted-foreground">{t(withCode ? 'apkExistingStockHint' : 'expOnShelfHint')}</span></span>
             </label>
           </div>
         )}
         <div className="flex gap-2">
-          <button type="button" disabled={save.isPending || !code.trim() || !expiry || (!editing && !validWholeNumberInput(quantity, 1))}
+          <button type="button" disabled={save.isPending || (withCode && !code.trim()) || !expiry || (!editing && !validWholeNumberInput(quantity, 1))}
             onClick={() => save.mutate()}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             <Plus className="size-4" />{editing ? t('actionSave') : t('actionAdd')}
@@ -175,7 +177,7 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
           <table className="w-full text-sm">
             <thead className="border-b border-border text-left text-xs text-muted-foreground">
               <tr>
-                <th className="px-3 py-2">{t('pharmBatchCode')}</th>
+                {withCode && <th className="px-3 py-2">{t('pharmBatchCode')}</th>}
                 <th className="px-3 py-2">{t('pharmExpiryDate')}</th>
                 <th className="px-3 py-2 text-right">{t('pharmQuantity')}</th>
                 <th className="px-3 py-2" />
@@ -184,7 +186,7 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
             <tbody>
               {batches.map(b => (
                 <tr key={b.id} className="border-b border-border/60 last:border-0">
-                  <td className="px-3 py-2 font-medium">{b.batch_code}</td>
+                  {withCode && <td className="px-3 py-2 font-medium">{b.batch_code}</td>}
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
                       <span>{b.expiry_date?.slice(0, 10)}</span>
@@ -218,7 +220,7 @@ function BatchModal({ open, onClose, productId, productName, outletId, variantId
               ))}
               {batches.length === 0 && (
                 <tr><td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
-                  {t('pharmExpiryEmpty')}
+                  {t(withCode ? 'pharmExpiryEmpty' : 'expEmpty')}
                 </td></tr>
               )}
             </tbody>
@@ -235,7 +237,7 @@ export default function ExpiryPage() {
   const outletId = useOutletStore(s => s.selected?.id) ?? ''
   const [picked, setPicked] = useState<{ id: string; name: string; variantId?: string; unbatched?: number } | null>(null)
   const isPharmacy = useIsPharmacy()
-  const unbatched = useQuery({ queryKey: ['pharmacy-unbatched', outletId], queryFn: () => getUnbatched(outletId || undefined), enabled: isPharmacy })
+  const unbatched = useQuery({ queryKey: ['pharmacy-unbatched', outletId], queryFn: () => getUnbatched(outletId || undefined) })
 
   const { data: board, isLoading } = useQuery({
     queryKey: ['pharmacy-expiring', outletId],
@@ -247,26 +249,27 @@ export default function ExpiryPage() {
   const { data: stocks = [] } = useQuery({
     queryKey: ['outlet-stocks', outletId],
     queryFn: () => getOutletStocksAll(outletId).then(r => r.data.data ?? []),
-    enabled: !!outletId,
+    enabled: isPharmacy && !!outletId,
   })
 
+  const countText = (n: number) => isPharmacy ? `${formatQuantity(n)} batch` : t('expCount', { count: formatQuantity(n) })
   const rows: ExpiringBatch[] = [...(board?.expired ?? []), ...(board?.soon ?? [])]
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-      <Header title={t('pharmExpiryTitle')} subtitle={t('pharmExpiryEmptyBody')} />
+      <Header title={t('pharmExpiryTitle')} subtitle={t(isPharmacy ? 'pharmExpiryEmptyBody' : 'expMenuDesc')} />
       <div className="page-content min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SummaryTile label={t('pharmExpired')} value={board?.expired_value ?? 0}
-          count={board?.expired.length ?? 0} tone="red" />
+          count={countText(board?.expired.length ?? 0)} tone="red" />
         <SummaryTile label={t('pharmExpiringSoon')} value={board?.soon_value ?? 0}
-          count={board?.soon.length ?? 0} tone="orange" />
+          count={countText(board?.soon.length ?? 0)} tone="orange" />
       </div>
 
       <DataTable<ExpiringBatch> framed
         loading={isLoading}
         data={rows}
-        emptyMessage={t('pharmExpiryEmpty')}
+        emptyMessage={t(isPharmacy ? 'pharmExpiryEmpty' : 'expEmpty')}
         columns={[
           {
             key: 'product',
@@ -283,7 +286,7 @@ export default function ExpiryPage() {
               </button>
             ),
           },
-          { key: 'batch', label: t('pharmBatchCode'), render: r => r.batch_code },
+          ...(isPharmacy ? [{ key: 'batch', label: t('pharmBatchCode'), render: (r: ExpiringBatch) => r.batch_code }] : []),
           {
             key: 'expiry',
             label: t('pharmExpiryDate'),
@@ -306,23 +309,23 @@ export default function ExpiryPage() {
       {(unbatched.data?.length ?? 0) > 0 && (
         <section className="space-y-2 pt-2">
           <div>
-            <h2 className="font-semibold">{t('apkUnbatchedTitle')}</h2>
-            <p className="text-sm text-muted-foreground">{t('apkUnbatchedHint')}</p>
+            <h2 className="font-semibold">{t(isPharmacy ? 'apkUnbatchedTitle' : 'expUndatedTitle')}</h2>
+            <p className="text-sm text-muted-foreground">{t(isPharmacy ? 'apkUnbatchedHint' : 'expUndatedHint')}</p>
           </div>
           <DataTable<UnbatchedStock> framed data={unbatched.data ?? []}
             columns={[
               { key: 'product_name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{r.product_name}</p>{!outletId && <p className="text-xs text-muted-foreground">{r.outlet_name}</p>}</div> },
               { key: 'stock', label: t('apkStock'), render: r => formatQuantity(r.stock) },
-              { key: 'unbatched', label: t('apkUnbatchedQty'), render: r => <span className="font-semibold">{formatQuantity(r.unbatched)}</span> },
+              { key: 'unbatched', label: t(isPharmacy ? 'apkUnbatchedQty' : 'expUndatedQty'), render: r => <span className="font-semibold">{formatQuantity(r.unbatched)}</span> },
               { key: 'actions', label: t('labelActions'), render: r => r.outlet_id === outletId && (
-                <ActionButton variant="edit" onClick={() => setPicked({ id: r.product_id, name: r.product_name, variantId: r.product_variant_id ?? undefined, unbatched: r.unbatched })}>{t('apkBatchAdd')}</ActionButton>
+                <ActionButton variant="edit" onClick={() => setPicked({ id: r.product_id, name: r.product_name, variantId: r.product_variant_id ?? undefined, unbatched: r.unbatched })}>{t(isPharmacy ? 'apkBatchAdd' : 'expDateAdd')}</ActionButton>
               ) },
             ]} />
         </section>
       )}
 
       {/* Membuka batch produk mana pun, termasuk yang belum punya batch. */}
-      <details className="rounded-xl border border-border p-4">
+      {isPharmacy && <details className="rounded-xl border border-border p-4">
         <summary className="cursor-pointer text-sm font-medium">{t('pharmBatchTitle')}</summary>
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {stocks
@@ -335,7 +338,7 @@ export default function ExpiryPage() {
               </button>
             ))}
         </div>
-      </details>
+      </details>}
       </div>
 
       {picked && (

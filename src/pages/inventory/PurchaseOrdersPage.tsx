@@ -59,7 +59,7 @@ import BatchDraftInput from '@/components/pharmacy/BatchDraftInput'
 import InvoiceScanButton, { InvoiceScanNotes } from '@/components/pharmacy/InvoiceScanButton'
 import { batchPayload, emptyBatch, type BatchDraft } from '@/lib/pharmacyBatches'
 import { INVOICE_SCAN_ENABLED, scanUnit, trustedMatch } from '@/lib/invoiceScan'
-import { useIsPharmacy } from '@/hooks/usePharmacy'
+import { useIsPharmacy, useTracksExpiry } from '@/hooks/usePharmacy'
 import type { InvoiceScan, InvoiceScanLine } from '@/api/pharmacyOps'
 
 // ─── Status helpers ──────────────────────────────────────────────────────────
@@ -192,6 +192,7 @@ function CreatePOModal({
   const fieldId = useId()
   const { selected: activeOutlet } = useOutletStore()
   const isPharmacy = useIsPharmacy()
+  const withExpiry = useTracksExpiry()
   const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const { can } = usePermissions()
   // Memilih akun menulis buku Kas & Rekening: hanya untuk pemegang izinnya.
@@ -417,7 +418,7 @@ function CreatePOModal({
         toast.error(t('poWholeQty', { name: row.name, unit: row.base_unit }))
         return
       }
-      const lots = direct && isPharmacy && row.kind === 'product' && !row.stock_untracked ? batchPayload(row.batches ?? [], quantity) : { batches: [] }
+      const lots = direct && withExpiry && row.kind === 'product' && !row.stock_untracked ? batchPayload(row.batches ?? [], quantity, isPharmacy) : { batches: [] }
       if ('error' in lots) { toast.error(`${row.name}: ${t(lots.error)}`); return }
       items.push({
         ...(lots.batches.length ? { batches: lots.batches } : {}),
@@ -650,9 +651,9 @@ function CreatePOModal({
                           <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{t('poUntrackedRowNote')}</p>
                         )}
                         {row.scanned_name && <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{t('apkScanRow', { name: row.scanned_name })}</p>}
-                        {direct && isPharmacy && row.kind === 'product' && !row.stock_untracked && (
+                        {direct && withExpiry && row.kind === 'product' && !row.stock_untracked && (
                           <div className="mt-2 min-w-72">
-                            <BatchDraftInput value={row.batches ?? []} unit={row.base_unit || 'pcs'} itemName={row.name}
+                            <BatchDraftInput withCode={isPharmacy} value={row.batches ?? []} unit={row.base_unit || 'pcs'} itemName={row.name}
                               onChange={batches => setRows(prev => prev.map(r => r._key === row._key ? { ...r, batches } : r))} />
                           </div>
                         )}
@@ -827,6 +828,7 @@ function ViewPOModal({
   const { can } = usePermissions()
   const canWrite = can(PERMS.INVENTORY_PURCHASE_ORDER)
   const isPharmacy = useIsPharmacy()
+  const withExpiry = useTracksExpiry()
   const [receiveBatches, setReceiveBatches] = useState<Record<string, BatchDraft[]>>({})
   const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const [showReceive, setShowReceive] = useState(false)
@@ -872,7 +874,7 @@ function ViewPOModal({
 
   const unitOf = (item: POItem) => poItemUnitOptions(item).find(unit => unit.key === receiveUnits[item.id]) ?? defaultReceiveUnit(item, 0)
 
-  const takesBatches = (item: POItem) => isPharmacy && isProductItem(item) && !item.stock_untracked
+  const takesBatches = (item: POItem) => withExpiry && isProductItem(item) && !item.stock_untracked
 
   /** Foto faktur → jumlah, harga, dan batch barang yang memang ada di PO ini. */
   function applyScan(result: InvoiceScan) {
@@ -923,7 +925,7 @@ function ViewPOModal({
       if (isProductItem(item) && !Number.isInteger(quantity)) {
         toast.error(t('poWholeQty', { name: poItemName(item), unit: item.unit_alias })); return
       }
-      const lots = takesBatches(item) ? batchPayload(receiveBatches[item.id] ?? [], quantity) : { batches: [] }
+      const lots = takesBatches(item) ? batchPayload(receiveBatches[item.id] ?? [], quantity, isPharmacy) : { batches: [] }
       if ('error' in lots) { toast.error(`${poItemName(item)}: ${t(lots.error)}`); return }
       items.push({ item_id: item.id, quantity_received: quantity, unit_cost: parsedCost / factor, ...(lots.batches.length ? { batches: lots.batches } : {}) })
     }
@@ -1217,7 +1219,7 @@ function ViewPOModal({
                       </div>
                       {takesBatches(item) && (
                         <div className="sm:col-span-12">
-                          <BatchDraftInput value={receiveBatches[item.id] ?? []} unit={item.unit_alias || 'pcs'} itemName={poItemName(item)}
+                          <BatchDraftInput withCode={isPharmacy} value={receiveBatches[item.id] ?? []} unit={item.unit_alias || 'pcs'} itemName={poItemName(item)}
                             onChange={next => setReceiveBatches(prev => ({ ...prev, [item.id]: next }))} />
                         </div>
                       )}

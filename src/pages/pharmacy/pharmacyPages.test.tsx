@@ -221,6 +221,23 @@ describe('jenis usaha lain', () => {
     expect(receiveBody()?.items).toEqual([{ item_id: 'item1', quantity_received: 200, unit_cost: 500 }])
     expect(calls.some(c => c.url.startsWith('/pharmacy'))).toBe(false)
   })
+  it('kelontong mengisi tanggal kedaluwarsa tanpa nomor batch', async () => {
+    login('MINIMARKET')
+    await openReceive()
+    await click(button(t('expDateAdd')))
+    expect(field(`${t('pharmBatchCode')} Amoxicillin`)).toBeNull()
+    await type(field(`${t('pharmExpiryDate')} Amoxicillin`), '2028-01-31')
+    await click(button(t('poConfirmReceipt')))
+    expect(receiveBody()?.items).toEqual([{ item_id: 'item1', quantity_received: 200, unit_cost: 500, batches: [{ batch_code: '', expiry_date: '2028-01-31', quantity: 200 }] }])
+
+    await render(<ExpiryPage />)
+    expect(text()).toContain(t('expUndatedTitle'))
+    expect(text()).not.toMatch(/batch|obat/i)
+    await click(button(t('expDateAdd')))
+    await type(document.querySelector('[role="dialog"] input[type="date"]') as HTMLInputElement, '2028-02-01')
+    await click(button(t('actionAdd')))
+    expect(calls.find(c => c.method === 'post' && c.url === '/pharmacy/batch')?.body).toMatchObject({ batch_code: '', expiry_date: '2028-02-01', quantity: 20, from_existing_stock: true })
+  })
   it('seluruh menu apotek dibatasi jenis usahanya', () => {
     const items = NAV_ITEMS.filter(i => i.path.startsWith('/pharmacy/'))
     expect(items).toHaveLength(4)

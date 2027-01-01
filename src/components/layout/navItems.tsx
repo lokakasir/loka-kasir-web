@@ -1,6 +1,8 @@
 import type React from 'react'
-import { Ruler, ClipboardReturn, Table, Settings, Books, Home, AlertTriangle, Archive, BadgePercent, SwapH as ArrowLeftRight, Money as Banknote, BarChart as BarChart3, Bell, Boxes, Calculator, CalendarCheck, Calendar as CalendarDays, ClipboardCheck, Clipboard as ClipboardList, Clock, CreditCard, Pharmacy as Cross, Flask as FlaskConical, Gift, HandHeart, Handshake, IdCard, History, Key as KeyRound, Bank as Landmark, Tennis as LandPlot, Layers, Monitor, Box as Package, BoxMinus as PackageMinus, Percent, Pill, Radar, Search, ShieldCheck, UserCheck, MemberCard as Dumbbell, Sparkles, Store, TrendingUp, Trophy, Truck, User as UserCircle, Users, Wallet, Warehouse, DocumentList as ScrollText, Hourglass, Piggy as PiggyBank, Download as FileDown, Bag as ShoppingBag, Production as Factory, BookOpen, NoteEdit as NotebookPen, Balance, TableChart, List as ListTree, Link as Link2 } from '@/components/icons/loka'
+import { Ruler, ClipboardReturn, Table, Settings, Books, Home, AlertTriangle, Archive, BadgePercent, SwapH as ArrowLeftRight, Money as Banknote, BarChart as BarChart3, Bell, Boxes, Calculator, CalendarCheck, CalendarX, Calendar as CalendarDays, ClipboardCheck, Clipboard as ClipboardList, Clock, CreditCard, Flask as FlaskConical, Gift, HandHeart, Handshake, IdCard, History, Key as KeyRound, Bank as Landmark, Tennis as LandPlot, Layers, Monitor, Box as Package, BoxMinus as PackageMinus, Percent, Pill, Radar, Search, ShieldCheck, UserCheck, MemberCard as Dumbbell, Sparkles, Store, TrendingUp, Trophy, Truck, User as UserCircle, Users, Wallet, Warehouse, DocumentList as ScrollText, Hourglass, Piggy as PiggyBank, Download as FileDown, Bag as ShoppingBag, Production as Factory, BookOpen, NoteEdit as NotebookPen, Balance, TableChart, List as ListTree, Link as Link2 } from '@/components/icons/loka'
 import { PERMS } from '@/hooks/usePermissions'
+import { EXPIRY_VERTICALS } from '@/lib/pharmacyBatches'
+import { CARE_VERTICALS } from '@/lib/serviceCare'
 import { t } from '@/lib/i18n'
 import { purchaseOrdersEnabled } from '@/lib/purchaseMode'
 import { useAuthStore } from '@/store/authStore'
@@ -324,6 +326,16 @@ export const NAV_ITEMS: NavItem[] = [
     verticals: ['LAUNDRY', 'BENGKEL', 'KONTER_HP', 'SALON', 'PERCETAKAN', 'SERVICES_LAINNYA', 'CUCI_MOBIL'],
     descriptionKey: 'navJobQueueDesc',
     keywords: ['antrean', 'laundry', 'cuci mobil', 'servis', 'pekerjaan', 'status', 'diambil'],
+  },
+  {
+    group: 'daily',
+    labelKey: 'careTitle',
+    icon: <History size={15} />,
+    path: '/service-care',
+    permission: PERMS.POS_CREATE_ORDER,
+    verticals: CARE_VERTICALS,
+    descriptionKey: 'careMenuDesc',
+    keywords: ['plat', 'nopol', 'kendaraan', 'imei', 'hp', 'riwayat servis', 'ganti oli', 'garansi', 'pengingat'],
   },
   {
     group: 'daily',
@@ -968,18 +980,17 @@ export const NAV_ITEMS: NavItem[] = [
     descriptionKey: 'navStockDesc',
     keywords: ['stok', 'persediaan', 'barang'],
   },
-  // Papan kedaluwarsa hanya untuk apotek: obat yang lewat tanggal adalah
-  // persoalan keselamatan, dan tidak dikunci paket berbayar dengan alasan yang
-  // sama seperti di aplikasi kasirnya.
+  // Papan kedaluwarsa tidak dikunci paket berbayar: barang yang lewat tanggal
+  // adalah persoalan keselamatan, sama seperti di aplikasi kasirnya.
   {
     group: 'inventory',
     labelKey: 'pharmExpiryTitle',
-    icon: <Cross size={15} />,
+    icon: <CalendarX size={15} />,
     path: '/inventory/expiry',
     permission: PERMS.INVENTORY_VIEW,
-    verticals: ['APOTEK'],
-    descriptionKey: 'pharmExpiryEmptyBody',
-    keywords: ['kedaluwarsa', 'expired', 'batch', 'obat', 'apotek'],
+    verticals: EXPIRY_VERTICALS,
+    descriptionKey: 'expMenuDesc',
+    keywords: ['kedaluwarsa', 'kadaluarsa', 'expired', 'tanggal', 'batch', 'obat'],
   },
   {
     group: 'inventory',
