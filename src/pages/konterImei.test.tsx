@@ -26,6 +26,10 @@ vi.mock('@/lib/axios', () => {
     if (url === '/transaction/t1') return { transaction_id: 't1', bill_number: 'INV-1', created_at: '2026-12-21T03:00:00Z', payment_status: 'paid', items: [
       { id: 'i1', item_type: 'PRODUCT', reference_id: 'p1', serial_product_id: 'p1', name: 'Redmi Note 14', quantity: 2, unit_conversion: 1, total: 5398000, attributes: [] },
     ], units: [unit], final_price: 5398000 }
+    if (url === '/outlet-stock/all') return [
+      { id: 'os1', outlet_id: 'o1', product_id: 'p1', quantity: 5, is_available: true, product: { id: 'p1', name: 'Redmi Note 14', track_stock: true, track_serial: true } },
+      { id: 'os2', outlet_id: 'o1', product_id: 'p2', quantity: 9, is_available: true, product: { id: 'p2', name: 'Charger 25W', track_stock: true, track_serial: false } },
+    ]
     return []
   }
   const record = (method: string) => (url: string, body?: unknown) => {
@@ -39,6 +43,8 @@ import { t } from '@/lib/i18n'
 import { mistypedSerials, parseSerials, unitsPerLine, warrantyChoices, warrantyLength } from '@/lib/serials'
 import TransactionDetailModal from '@/components/transactions/TransactionDetailModal'
 import { useAuthStore } from '@/store/authStore'
+import { useOutletStore } from '@/store/outletStore'
+import StockCurrentPage from './inventory/StockCurrentPage'
 import SerialsPage from './SerialsPage'
 
 let host: HTMLDivElement
@@ -131,5 +137,43 @@ describe('IMEI & garansi', () => {
     expect(sent('put', '/serials/transactions/t1')).toEqual([{ units: [
       { product_id: 'p1', variant_id: null, serial: A }, { product_id: 'p1', variant_id: null, serial: B },
     ] }])
+  })
+})
+
+describe('stok masuk cepat', () => {
+  const fill = async (el: HTMLInputElement, value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const dialog = () => document.querySelector<HTMLElement>('[role=dialog]')!
+  const inDialog = (label: string) => Array.from(dialog().querySelectorAll('button')).find(b => b.textContent?.includes(label))!
+  const openFor = async (product: string, qty: string) => {
+    useOutletStore.setState({ selected: { id: 'o1', name: 'Pusat' } } as never)
+    await render(<StockCurrentPage />)
+    await click(button(t('rmStockIn')))
+    await click(inDialog(product))
+    await fill(dialog().querySelector<HTMLInputElement>(`input[placeholder="${t('stockEnterQty')}"]`)!, qty)
+  }
+
+  it('menanyakan IMEI dan mengirimnya bersama stoknya', async () => {
+    await openFor('Redmi Note 14', '2')
+    await type(`${A}\n${B}\nSN-LEBIH`)
+    await click(inDialog(t('actionSave')))
+    expect(sent('post', '/outlet-stock/entry')).toEqual([])
+    await type(`${A}\n${B}`)
+    await click(inDialog(t('actionSave')))
+    expect(sent('post', '/outlet-stock/entry')).toMatchObject([{ product_id: 'p1', quantity: 2, serials: [A, B] }])
+  })
+
+  it('barang tanpa IMEI dan usaha lain tidak ditanya', async () => {
+    await openFor('Charger 25W', '2')
+    expect(document.querySelector('[data-serial-input]')).toBeNull()
+    await click(inDialog(t('actionSave')))
+    expect(sent('post', '/outlet-stock/entry')[0]).not.toHaveProperty('serials')
+    await act(async () => { useAuthStore.setState(s => ({ user: { ...s.user, business: { ...s.user!.business, business_vertical: { code: 'MINIMARKET' } } } }) as never) })
+    await openFor('Redmi Note 14', '2')
+    expect(document.querySelector('[data-serial-input]')).toBeNull()
   })
 })

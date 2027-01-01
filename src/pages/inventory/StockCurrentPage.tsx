@@ -14,6 +14,8 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { getOutletStocksAll, updateProductAvailability, addStock, adjustStock, exportStockReport, setMinStock } from '@/api/stock'
 import { usePermissions, PERMS } from '@/hooks/usePermissions'
 import StockCostField from '@/components/stock/StockCostField'
+import SerialInput from '@/components/serials/SerialInput'
+import { parseSerials, useIsPhoneShop } from '@/lib/serials'
 import { stockEntryUnitCost } from '@/lib/productCost'
 import { useOutletStore } from '@/store/outletStore'
 import type { OutletStock, ProductVariant, StockAdjustmentReason } from '@/types'
@@ -78,6 +80,9 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
   const [search, setSearch] = useState('')
   // Untuk produk bervarian: map variantId → qty string
   const [variantQtys, setVariantQtys] = useState<Record<string, string>>({})
+  // IMEI barang yang masuk, per varian; kunci '' untuk produk tanpa varian.
+  const [serials, setSerials] = useState<Record<string, string>>({})
+  const phoneShop = useIsPhoneShop()
 
   const filteredStocks = search.trim()
     ? stocks.filter(s => isTrackable(s) && (
@@ -89,22 +94,25 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
   const selected = stocks.find(s => s.product_id === productId)
   const isVariant = !!selected?.product?.has_variant
   const variants: ProductVariant[] = selected?.product?.variants ?? []
+  const asksSerial = phoneShop && !!selected?.product?.track_serial && !isWeight(selected)
 
   function handleSelectProduct(id: string) {
     setProductId(id)
     setQuantity('')
     setCost('')
     setVariantQtys({})
+    setSerials({})
   }
 
   // Mutasi untuk produk single
   const singleMut = useMutation({
-    mutationFn: () => addStock({
+    mutationFn: (imei: string[]) => addStock({
       outlet_id: outletId,
       product_id: productId,
       quantity: toStoredQty(quantity, isWeight(selected), selected?.product?.weight_unit),
       notes: notes || null,
       unit_cost: canSetCost ? stockEntryUnitCost(cost, isWeight(selected), selected?.product?.weight_unit) : undefined,
+      ...(imei.length ? { serials: imei } : {}),
     }),
     onSuccess: () => {
       toast.success(t('stockAdded'))
@@ -112,6 +120,7 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
       qc.invalidateQueries({ queryKey: ['stock-movements'] })
       qc.invalidateQueries({ queryKey: ['product-cost-basis'] })
       qc.invalidateQueries({ queryKey: ['products'] })
+      qc.invalidateQueries({ queryKey: ['serials'] })
       handleClose()
     },
     onError: (err) => handleError(err),
@@ -119,7 +128,7 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
 
   // Mutasi untuk satu varian (dipanggil berulang via Promise.allSettled agar partial failure tetap terlaporkan)
   const variantMut = useMutation({
-    mutationFn: async (vars: { variantId: string; qty: number }[]) => {
+    mutationFn: async (vars: { variantId: string; qty: number; serials: string[] }[]) => {
       const results = await Promise.allSettled(
         vars.map(v =>
           addStock({
@@ -128,19 +137,32 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
             variant_id: v.variantId,
             quantity: v.qty,
             notes: notes || null,
+            ...(v.serials.length ? { serials: v.serials } : {}),
           })
         )
       )
       const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-      if (failed.length > 0) throw failed[0].reason
+      if (failed.length > 0) {
+        // Yang sudah masuk dikosongkan, supaya mencoba lagi tidak menambah
+        // stoknya dua kali.
+        const added = vars.filter((_, i) => results[i].status === 'fulfilled').map(v => v.variantId)
+        const without = (prev: Record<string, string>) => Object.fromEntries(Object.entries(prev).filter(([id]) => !added.includes(id)))
+        setVariantQtys(without)
+        setSerials(without)
+        throw failed[0].reason
+      }
     },
     onSuccess: () => {
       toast.success(t('stockVariantAdded'))
-      qc.invalidateQueries({ queryKey: ['outlet-stocks-all', outletId] })
-      qc.invalidateQueries({ queryKey: ['stock-movements'] })
       handleClose()
     },
     onError: (err) => handleError(err),
+    // Juga saat gagal: sebagian varian bisa sudah masuk.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['outlet-stocks-all', outletId] })
+      qc.invalidateQueries({ queryKey: ['stock-movements'] })
+      qc.invalidateQueries({ queryKey: ['serials'] })
+    },
   })
 
   function handleError(err: unknown) {
@@ -152,7 +174,7 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
 
   function handleClose() {
     onClose()
-    setProductId(''); setQuantity(''); setCost(''); setNotes(''); setSearch(''); setVariantQtys({})
+    setProductId(''); setQuantity(''); setCost(''); setNotes(''); setSearch(''); setVariantQtys({}); setSerials({})
   }
 
   function handleSubmit() {
@@ -160,15 +182,25 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
     if (isVariant) {
       const entries = Object.entries(variantQtys)
         .filter(([, q]) => q && validWholeNumberInput(q, 1))
-        .map(([variantId, q]) => ({ variantId, qty: parseNumericInput(q) }))
+        .map(([variantId, q]) => ({ variantId, qty: parseNumericInput(q), serials: [] as string[] }))
       if (entries.length === 0) {
         toast.error(t('stockFillOneVariant'))
         return
       }
+      if (asksSerial) {
+        for (const entry of entries) {
+          const imei = parseSerials(serials[entry.variantId] ?? '', entry.qty)
+          if ('error' in imei) { toast.error(`${variants.find(v => v.id === entry.variantId)?.name}: ${imei.error}`); return }
+          entry.serials = imei.serials
+        }
+      }
       variantMut.mutate(entries)
     } else {
-      if (!(toStoredQty(quantity, isWeight(selected), selected?.product?.weight_unit) > 0)) return
-      singleMut.mutate()
+      const qty = toStoredQty(quantity, isWeight(selected), selected?.product?.weight_unit)
+      if (!(qty > 0)) return
+      const imei = asksSerial ? parseSerials(serials[''] ?? '', qty) : { serials: [] }
+      if ('error' in imei) { toast.error(imei.error); return }
+      singleMut.mutate(imei.serials)
     }
   }
 
@@ -258,6 +290,12 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
                     onChange={e => setVariantQtys(prev => ({ ...prev, [v.id]: e.target.value }))}
                     className="px-2.5 py-1.5 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
+                  {asksSerial && validWholeNumberInput(variantQtys[v.id] ?? '', 1) && (
+                    <div className="col-span-2">
+                      <SerialInput value={serials[v.id] ?? ''} max={parseNumericInput(variantQtys[v.id])} itemName={v.name}
+                        onChange={next => setSerials(prev => ({ ...prev, [v.id]: next }))} />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -292,6 +330,11 @@ function StockEntryModal({ open, onClose, outletId, stocks }: {
             value={cost}
             onChange={setCost}
           />
+        )}
+
+        {asksSerial && !isVariant && toStoredQty(quantity) > 0 && (
+          <SerialInput value={serials[''] ?? ''} max={toStoredQty(quantity)} itemName={selected?.product?.name ?? ''}
+            onChange={next => setSerials({ '': next })} />
         )}
 
         <div>

@@ -82,7 +82,7 @@ export const setMinStock = (data: {
  * untuk produk timbangan); diisi, server menghitung ulang harga modal jadi
  * rata-rata tertimbang stok lama dan barang ini. Hanya pemegang inventory.edit.
  */
-export const addStock = (data: StockEntryPayload & { unit_cost?: number }) =>
+export const addStock = (data: StockEntryPayload & { unit_cost?: number; serials?: string[] }) =>
   api.post<ApiResponse<OutletStock>>('/outlet-stock/entry', data)
 
 /** Harga modal + total stok semua outlet, untuk pratinjau rata-rata harga modal. */
