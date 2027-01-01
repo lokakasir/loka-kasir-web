@@ -5928,7 +5928,7 @@ export const id = {
   careReminderWhatHint: "Mis. Ganti oli",
   careReminderKm: "Kilometer berikutnya",
   careReminderPhone: "Nomor WhatsApp",
-  careReminderPhoneHint: "Pesannya dikirim ke nomor ini.",
+  careReminderPhoneHint: "Dipakai saat Anda mengeklik Kirim WA.",
   careMonths: "{count} bulan",
   careOilChange: "Ganti oli",
   careRegularService: "Servis rutin",

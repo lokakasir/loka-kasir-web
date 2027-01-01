@@ -18,7 +18,7 @@ import { useIsPharmacy } from '@/hooks/usePharmacy'
 import { getOutletStocksAll } from '@/api/stock'
 import { useOutletStore } from '@/store/outletStore'
 import { drugClassAccent } from '@/lib/constants'
-import { getErrorMessage, formatCurrency, formatDate } from '@/lib/utils'
+import { getErrorMessage, formatCurrency, formatDate, toTitleCase } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { formatQuantity } from '@/lib/money'
 
@@ -276,8 +276,8 @@ export default function ExpiryPage() {
             label: t('pharmProduct'),
             render: r => (
               <button type="button" className="text-left font-medium hover:underline"
-                onClick={() => setPicked({ id: r.product_id, name: r.product_name })}>
-                {r.product_name}
+                onClick={() => setPicked({ id: r.product_id, name: toTitleCase(r.product_name) })}>
+                {toTitleCase(r.product_name)}
                 {r.drug_class && (
                   <span className={`ml-2 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${drugClassAccent(r.drug_class)}`}>
                     {t(`drugClass${r.drug_class}` as never)}
@@ -314,11 +314,11 @@ export default function ExpiryPage() {
           </div>
           <DataTable<UnbatchedStock> framed data={unbatched.data ?? []}
             columns={[
-              { key: 'product_name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{r.product_name}</p>{!outletId && <p className="text-xs text-muted-foreground">{r.outlet_name}</p>}</div> },
+              { key: 'product_name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{toTitleCase(r.product_name)}</p>{!outletId && <p className="text-xs text-muted-foreground">{r.outlet_name}</p>}</div> },
               { key: 'stock', label: t('apkStock'), render: r => formatQuantity(r.stock) },
               { key: 'unbatched', label: t(isPharmacy ? 'apkUnbatchedQty' : 'expUndatedQty'), render: r => <span className="font-semibold">{formatQuantity(r.unbatched)}</span> },
               { key: 'actions', label: t('labelActions'), render: r => r.outlet_id === outletId && (
-                <ActionButton variant="edit" onClick={() => setPicked({ id: r.product_id, name: r.product_name, variantId: r.product_variant_id ?? undefined, unbatched: r.unbatched })}>{t(isPharmacy ? 'apkBatchAdd' : 'expDateAdd')}</ActionButton>
+                <ActionButton variant="edit" onClick={() => setPicked({ id: r.product_id, name: toTitleCase(r.product_name), variantId: r.product_variant_id ?? undefined, unbatched: r.unbatched })}>{t(isPharmacy ? 'apkBatchAdd' : 'expDateAdd')}</ActionButton>
               ) },
             ]} />
         </section>

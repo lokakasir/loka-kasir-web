@@ -11,7 +11,7 @@ import { useOutletStore } from '@/store/outletStore'
 import { confirmDialog } from '@/lib/confirm'
 import { monthStartISO } from '@/lib/reportRange'
 import { formatQuantity } from '@/lib/money'
-import { formatCurrency, formatDate, getErrorMessage, todayISODate } from '@/lib/utils'
+import { formatCurrency, formatDate, getErrorMessage, todayISODate, toTitleCase } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
 
@@ -58,7 +58,7 @@ export default function LostSalesPage() {
           <DataTable<LostSale> framed {...tableState} data={data?.entries ?? []}
             columns={[
               { key: 'created_at', label: t('pharmColDate'), render: r => formatDate(r.created_at) },
-              { key: 'name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{r.name}</p>{r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}</div> },
+              { key: 'name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{toTitleCase(r.name)}</p>{r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}</div> },
               { key: 'quantity', label: t('pharmQuantity'), render: r => formatQuantity(r.quantity) },
               { key: 'reason', label: t('apkReason'), render: r => t(`apkLost${r.reason}` as MessageKey) },
               { key: 'created_by_name', label: t('apkLostBy'), render: r => r.created_by_name ?? '—' },

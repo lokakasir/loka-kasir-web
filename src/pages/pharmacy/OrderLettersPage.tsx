@@ -16,7 +16,7 @@ import { createOrderLetters, getOrderLetters, voidOrderLetter, type OrderLetter 
 import { getPurchaseOrders } from '@/api/purchaseOrders'
 import { usePharmacyIdentity } from '@/hooks/usePharmacy'
 import { useOutletStore } from '@/store/outletStore'
-import { formatDate, getErrorMessage, todayISODate } from '@/lib/utils'
+import { formatDate, getErrorMessage, todayISODate, toTitleCase } from '@/lib/utils'
 import { formatQuantity } from '@/lib/money'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
@@ -112,7 +112,7 @@ export default function OrderLettersPage() {
             { key: 'supplier_name', label: t('apkPbf'), render: l => <div><p>{l.supplier_name || '—'}</p>{l.po_number && <p className="text-xs text-muted-foreground">{l.po_number}</p>}</div> },
             { key: 'lines', label: t('pharmProduct'), sortable: false, render: l => (
               <div className="max-w-md text-sm">
-                {l.lines.map((line, i) => <p key={i}>{line.name} · {formatQuantity(line.quantity)} {line.unit}{line.pack_size ? ` @ ${formatQuantity(line.pack_size)} ${line.pack_unit ?? ''}` : ''}</p>)}
+                {l.lines.map((line, i) => <p key={i}>{toTitleCase(line.name)} · {formatQuantity(line.quantity)} {line.unit}{line.pack_size ? ` @ ${formatQuantity(line.pack_size)} ${line.pack_unit ?? ''}` : ''}</p>)}
                 {!l.voided_at && !!l.missing?.length && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('apkLetterMissing', { fields: l.missing.map(code => t(`apkMissing_${code}` as MessageKey)).join(', ') })}</p>}
               </div>
             ) },

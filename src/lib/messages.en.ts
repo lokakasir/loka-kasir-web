@@ -5887,7 +5887,7 @@ export const en: Catalog = {
   careReminderWhatHint: "E.g. Oil change",
   careReminderKm: "Next kilometres",
   careReminderPhone: "WhatsApp number",
-  careReminderPhoneHint: "The message goes to this number.",
+  careReminderPhoneHint: "Used when you click Send WhatsApp.",
   careMonths: "{count} mo",
   careOilChange: "Oil change",
   careRegularService: "Regular service",

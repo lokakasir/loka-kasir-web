@@ -1,6 +1,6 @@
 import type { Prescription, PrescriptionLine } from '@/api/pharmacyOps'
 import type { PharmacySettings } from '@/api/pharmacy'
-import { formatDate } from '@/lib/utils'
+import { formatDate, toTitleCase } from '@/lib/utils'
 import { formatQuantity } from '@/lib/money'
 
 // Etiket dan salinan resep berbahasa Indonesia di kedua bahasa dasbor: yang
@@ -29,7 +29,7 @@ export function LabelPrint({ prescription, line, pharmacy }: { prescription: Pre
       <p className="truncate text-[10px] font-semibold">{prescription.patient_name}</p>
       <p className="my-auto text-center text-[12px] font-semibold">{line.signa}</p>
       {line.instruction && <p className="text-center">{line.instruction}</p>}
-      <p className="mt-0.5 flex justify-between gap-1"><span className="truncate">{line.name} · {formatQuantity(line.quantity)} {line.unit}</span>{line.beyond_use_date && <span className="shrink-0">BUD {day(line.beyond_use_date)}</span>}</p>
+      <p className="mt-0.5 flex justify-between gap-1"><span className="truncate">{toTitleCase(line.name)} · {formatQuantity(line.quantity)} {line.unit}</span>{line.beyond_use_date && <span className="shrink-0">BUD {day(line.beyond_use_date)}</span>}</p>
       {line.external_use && <p className="bg-black text-center font-semibold text-white">OBAT LUAR — TIDAK UNTUK DIMINUM</p>}
     </section>
   )
@@ -54,8 +54,8 @@ export function PrescriptionCopyPrint({ prescription, pharmacy }: { prescription
       <div className="mt-4 space-y-3">
         {prescription.lines.map((line, i) => (
           <div key={i}>
-            <p className="font-semibold">R/ {line.kind === 'COMPOUND' ? `${line.form || 'racikan'} ${line.name}` : line.name}</p>
-            {line.kind === 'COMPOUND' && line.components.map((c, j) => <p key={j} className="pl-6">{c.name}{c.dose ? ` — ${c.dose}` : ''}</p>)}
+            <p className="font-semibold">R/ {line.kind === 'COMPOUND' ? `${line.form || 'racikan'} ${toTitleCase(line.name)}` : toTitleCase(line.name)}</p>
+            {line.kind === 'COMPOUND' && line.components.map((c, j) => <p key={j} className="pl-6">{toTitleCase(c.name)}{c.dose ? ` — ${c.dose}` : ''}</p>)}
             <p className="pl-6">No. {formatQuantity(line.quantity)} {line.unit}</p>
             <p className="pl-6">S {line.signa || '—'}{line.instruction ? `, ${line.instruction}` : ''}</p>
             <p className="pl-6">— det —</p>

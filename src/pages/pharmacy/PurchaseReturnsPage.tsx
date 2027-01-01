@@ -22,7 +22,7 @@ import { getSuppliers } from '@/api/suppliers'
 import { useOutletStore } from '@/store/outletStore'
 import { newIdempotencyKey } from '@/lib/cashBook'
 import { parseNumericInput, validWholeNumberInput } from '@/lib/materialUnits'
-import { formatCurrency, formatDate, getErrorMessage } from '@/lib/utils'
+import { formatCurrency, formatDate, getErrorMessage, toTitleCase } from '@/lib/utils'
 import { formatQuantity } from '@/lib/money'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
@@ -62,14 +62,14 @@ function ReturnLine({ item, outletId, value, onChange, loose = false }: {
   return (
     <div className="grid grid-cols-[1fr_6rem] gap-2 py-3 sm:grid-cols-[1fr_14rem_6rem] sm:items-start">
       <div className="col-span-2 sm:col-span-1">
-        <p className="text-sm font-medium">{item.name}</p>
+        <p className="text-sm font-medium">{toTitleCase(item.name)}</p>
         <p className="text-xs text-muted-foreground">{t(loose ? 'apkReturnStock' : 'apkReturnLeft', { count: formatQuantity(left) })} · {formatCurrency(item.unit_cost)}</p>
       </div>
-      <SearchableSelect size="sm" className="w-full min-w-0" value={batchId} disabled={batches.isPending} onChange={id => onChange({ batchId: id, quantity, limit: limitOf(id) })} clearable={false} label={`${t('pharmBatchCode')} ${item.name}`}
+      <SearchableSelect size="sm" className="w-full min-w-0" value={batchId} disabled={batches.isPending} onChange={id => onChange({ batchId: id, quantity, limit: limitOf(id) })} clearable={false} label={`${t('pharmBatchCode')} ${toTitleCase(item.name)}`}
         options={[...stocked.map(b => ({ value: b.id, label: `${b.batch_code} · ${formatDate(b.expiry_date)}`, hint: t('apkReturnStock', { count: formatQuantity(b.quantity) }) })), { value: '', label: t('apkReturnNoBatch') }]} />
       <div>
         <NumericInput type="number" min={0} max={limit} className={`${inputClass} text-right ${over ? 'border-red-500' : ''}`} value={quantity} placeholder="0" disabled={left <= 0 || batches.isPending}
-          aria-label={`${t('pharmQuantity')} ${item.name}`} aria-invalid={over} aria-describedby={over ? `${fieldId}-error` : undefined}
+          aria-label={`${t('pharmQuantity')} ${toTitleCase(item.name)}`} aria-invalid={over} aria-describedby={over ? `${fieldId}-error` : undefined}
           onChange={e => onChange({ batchId, quantity: e.target.value, limit })} />
         {over && <p id={`${fieldId}-error`} role="alert" className="mt-1 text-right text-xs text-red-600 dark:text-red-400">{t('apkReturnMax', { count: formatQuantity(limit) })}</p>}
       </div>
@@ -260,7 +260,7 @@ export default function PurchaseReturnsPage() {
             { key: 'supplier_name', label: t('apkPbf'), render: r => <div><p>{r.supplier_name || '—'}</p>{r.po_number && <p className="text-xs text-muted-foreground">{r.po_number}</p>}</div> },
             { key: 'lines', label: t('pharmProduct'), sortable: false, render: r => (
               <div className="max-w-md text-sm">
-                {(r.lines ?? []).map((l, i) => <p key={i}>{l.name} · {formatQuantity(l.quantity)}{l.batch_code ? ` · ${l.batch_code}` : ''}</p>)}
+                {(r.lines ?? []).map((l, i) => <p key={i}>{toTitleCase(l.name)} · {formatQuantity(l.quantity)}{l.batch_code ? ` · ${l.batch_code}` : ''}</p>)}
                 <p className="text-xs text-muted-foreground">{reasonLabel(r.reason)}</p>
               </div>
             ) },
