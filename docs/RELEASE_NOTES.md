@@ -27,6 +27,13 @@ Riwayat servis dan kedaluwarsa:
   halaman yang sedang dibuka.
 - Halaman daftar menyebut data tetap tersimpan dan bisa diunduh sesudah 14 hari.
 
+Konter HP:
+
+- Detail transaksi menampilkan HP lama dari tukar tambah. Refund menanyakan apakah
+  HP-nya dikembalikan atau diganti uang.
+- HP dua SIM ditulis `IMEI1/IMEI2` di satu baris. Keduanya tampil di IMEI & garansi dan
+  di detail transaksi.
+
 # Jadwal kelas mundur & paket bervarian — (belum dirilis)
 
 Memerlukan backend **1.24.0**; sejalan dengan aplikasi **1.71.5+17105**. Deploy
