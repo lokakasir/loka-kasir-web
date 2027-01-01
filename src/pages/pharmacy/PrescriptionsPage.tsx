@@ -10,7 +10,7 @@ import { LabelPrint, PrescriptionCopyPrint } from '@/components/pharmacy/Prescri
 import { getPrescriptions, type Prescription } from '@/api/pharmacyOps'
 import { usePharmacyIdentity } from '@/hooks/usePharmacy'
 import { useOutletStore } from '@/store/outletStore'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency, formatDate, toTitleCase } from '@/lib/utils'
 import { formatQuantity } from '@/lib/money'
 import { t } from '@/lib/i18n'
 
@@ -78,8 +78,8 @@ export default function PrescriptionsPage() {
               {open.lines.map((line, i) => (
                 <div key={i} className="flex flex-wrap items-start justify-between gap-3 p-3">
                   <div className="text-sm">
-                    <p className="font-medium">{line.name} · {formatQuantity(line.quantity)} {line.unit}</p>
-                    {line.kind === 'COMPOUND' && <p className="text-muted-foreground">{line.components.map(c => `${c.name}${c.dose ? ` ${c.dose}` : ''} (${formatQuantity(c.quantity)})`).join(' + ')}</p>}
+                    <p className="font-medium">{toTitleCase(line.name)} · {formatQuantity(line.quantity)} {line.unit}</p>
+                    {line.kind === 'COMPOUND' && <p className="text-muted-foreground">{line.components.map(c => `${toTitleCase(c.name)}${c.dose ? ` ${c.dose}` : ''} (${formatQuantity(c.quantity)})`).join(' + ')}</p>}
                     <p>{[line.signa, line.instruction].filter(Boolean).join(', ') || '—'}</p>
                     {line.external_use && <Badge variant="blue">{t('apkRxExternal')}</Badge>}
                   </div>

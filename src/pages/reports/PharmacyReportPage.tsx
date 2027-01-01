@@ -8,7 +8,7 @@ import { getPareto, getSipnap, type NarcoticsRow, type ParetoRow } from '@/api/p
 import { useOutletStore } from '@/store/outletStore'
 import { drugClassAccent } from '@/lib/constants'
 import { monthStartISO } from '@/lib/reportRange'
-import { formatCurrency, formatDate, todayISODate } from '@/lib/utils'
+import { formatCurrency, formatDate, todayISODate, toTitleCase } from '@/lib/utils'
 import { formatQuantity } from '@/lib/money'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/messages'
@@ -126,7 +126,7 @@ export default function PharmacyReportPage() {
                 }}
                 columns={[
                   { key: 'name', label: t('pharmProduct'), render: r => (
-                    <div><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{[r.drug_class && classLabel(r.drug_class), r.special_class && t(`apkSpecial${r.special_class}` as MessageKey), r.active_substance, r.strength_form].filter(Boolean).join(' · ')}</p></div>
+                    <div><p className="font-medium">{toTitleCase(r.name)}</p><p className="text-xs text-muted-foreground">{[r.drug_class && classLabel(r.drug_class), r.special_class && t(`apkSpecial${r.special_class}` as MessageKey), r.active_substance, r.strength_form].filter(Boolean).join(' · ')}</p></div>
                   ) },
                   { key: 'opening', label: t('apkOpening'), render: r => formatQuantity(r.opening) },
                   { key: 'received_pbf', label: t('apkInPbf'), render: r => formatQuantity(r.received_pbf) },
@@ -153,7 +153,7 @@ export default function PharmacyReportPage() {
                 }}
                 columns={[
                   { key: 'class', label: t('apkParetoClass'), render: r => <span className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${PARETO_TONE[r.class]}`}>{r.class}</span> },
-                  { key: 'name', label: t('pharmProduct'), render: r => <span className="font-medium">{r.name}</span> },
+                  { key: 'name', label: t('pharmProduct'), render: r => <span className="font-medium">{toTitleCase(r.name)}</span> },
                   { key: 'quantity', label: t('pharmColQtySold'), render: r => formatQuantity(r.quantity) },
                   { key: 'revenue', label: t('pharmColRevenue'), render: r => <div><p className="font-semibold">{formatCurrency(r.revenue)}</p><p className="text-xs text-muted-foreground">{formatQuantity(r.share)}%</p></div> },
                   { key: 'profit', label: t('apkProfit'), render: r => formatCurrency(r.profit) },
@@ -183,7 +183,7 @@ export default function PharmacyReportPage() {
               columns={[
                 { key: 'date', label: t('pharmColDate'), render: r => <div><p>{formatDate(r.date)}</p><p className="font-mono text-xs text-muted-foreground">{r.bill_number}</p></div> },
                 { key: 'product_name', label: t('pharmProduct'), render: r => (
-                  <div><p className="font-medium">{r.product_name}</p><p className="text-xs text-muted-foreground">{classLabel(r.drug_class)}</p></div>
+                  <div><p className="font-medium">{toTitleCase(r.product_name)}</p><p className="text-xs text-muted-foreground">{classLabel(r.drug_class)}</p></div>
                 ) },
                 { key: 'batch_code', label: t('pharmBatchCode'), render: r => (
                   <div><p>{r.batch_code || '—'}</p>{r.expiry_date && <p className="text-xs text-muted-foreground">{formatDate(r.expiry_date)}</p>}</div>

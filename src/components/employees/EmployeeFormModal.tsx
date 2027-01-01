@@ -297,21 +297,23 @@ export default function EmployeeFormModal({
             placeholder={t('employeePickRole')} label={t('employeeRole')} />
         </div>
         {needsPassword(form.role_id, roles) && (
-          <div>
-            <label htmlFor={`${fieldId}-5`} className="block text-xs font-medium text-foreground mb-1">
-              Password {!employee && <span className="text-red-500 dark:text-red-400">*</span>}
-            </label>
-            <input id={`${fieldId}-5`} type="password" value={form.password} onChange={(e) => set('password', e.target.value)}
-              placeholder={employee ? t('employeeKeepBlank') : t('employeeWebPassword')}
-              className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          </div>
-        )}
-        {needsPassword(form.role_id, roles) && (
           <div className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 px-3 py-2">
             <p className="text-xs text-muted-foreground">{t('employeeLoginName')}</p>
             <p className="text-sm font-semibold text-foreground">
               {loginName || t('employeeLoginNameNew')}
             </p>
+            <p className="text-xs text-muted-foreground">{t('employeeLoginNameHelp')}</p>
+          </div>
+        )}
+        {needsPassword(form.role_id, roles) && (
+          <div>
+            <label htmlFor={`${fieldId}-5`} className="block text-xs font-medium text-foreground mb-1">
+              Password {!employee && <span className="text-red-500 dark:text-red-400">*</span>}
+            </label>
+            <input id={`${fieldId}-5`} type="password" value={form.password} onChange={(e) => set('password', e.target.value)}
+              placeholder={employee ? t('employeeKeepBlank') : t('employeePasswordHint')}
+              className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" aria-describedby={`${fieldId}-5-help`} />
+            <p id={`${fieldId}-5-help`} className="text-xs text-muted-foreground mt-1">{t('employeePasswordHelp')}</p>
           </div>
         )}
         {needsPIN(form.role_id) && (
@@ -322,7 +324,8 @@ export default function EmployeeFormModal({
             <input id={`${fieldId}-6`} type="password" inputMode="numeric" value={form.pin}
               onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 4))}
               placeholder={employee ? t('employeeKeepBlank') : t('employeePinDigits')}
-              className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono tracking-widest" />
+              className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono tracking-widest" aria-describedby={`${fieldId}-6-help`} />
+            <p id={`${fieldId}-6-help`} className="text-xs text-muted-foreground mt-1">{t('employeePinHelp')}</p>
           </div>
         )}
         <div>

@@ -1,5 +1,6 @@
 import type { OrderLetter } from '@/api/pharmacyOps'
 import { formatQuantity } from '@/lib/money'
+import { toTitleCase } from '@/lib/utils'
 
 // Isi surat sengaja berbahasa Indonesia di kedua bahasa dasbor: ini dokumen
 // resmi untuk PBF dan Dinas Kesehatan, bukan antarmuka.
@@ -68,7 +69,7 @@ function Sheet({ letter, copy, copies }: { letter: OrderLetter; copy: number; co
         <tbody>{letter.lines.map((line, i) => (
           <tr key={`${line.product_id}-${i}`}>
             <td className={`${cell} text-center`}>{i + 1}</td>
-            <td className={cell}>{line.name}</td>
+            <td className={cell}>{toTitleCase(line.name)}</td>
             {letter.letter_type !== 'REGULER' && <td className={cell}>{line.active_substance || '—'}</td>}
             <td className={cell}>{line.strength_form || '................'}</td>
             <td className={cell}>
