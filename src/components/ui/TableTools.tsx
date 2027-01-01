@@ -3,12 +3,12 @@ import { t } from '@/lib/i18n'
 import { PAGE_SIZES, type TableView } from '@/lib/tableView'
 import Pagination from './Pagination'
 
-export function TableSearchInput({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
+export function TableSearchInput({ value, onChange, className, placeholder = t('tableSearchPlaceholder') }: { value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
   return (
     <div className={className ?? 'relative min-w-[12rem] flex-1 sm:max-w-xs'}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={t('tableSearchPlaceholder')}
-        aria-label={t('tableSearchPlaceholder')} data-table-search
+      <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        aria-label={placeholder} data-table-search
         className="h-9 w-full rounded-xl border border-border bg-card pl-9 pr-8 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
       {value && (
         <button type="button" onClick={() => onChange('')} aria-label={t('tableClearSearch')}

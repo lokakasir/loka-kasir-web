@@ -1,3 +1,4 @@
+import type { TransactionUnit } from '@/api/serials'
 // ─── Base ──────────────────────────────────────────────────────────────────
 export interface ApiResponse<T> {
   status: boolean
@@ -491,6 +492,9 @@ export interface Product {
   // ── Apotek ────────────────────────────────────────────────────────────────
   /** Golongan obat: BEBAS, BEBAS_TERBATAS, KERAS, PSIKOTROPIKA, NARKOTIKA.
    *  null berarti barang ini BUKAN obat — mayoritas isi apotek. */
+  /** Konter HP: dijual per IMEI, dan lama garansi tokonya dalam hari (0 = tanpa). */
+  track_serial?: boolean
+  warranty_days?: number
   drug_class?: string | null
   /** Diturunkan SERVER dari drug_class. Aturan siapa yang butuh resep hanya
    *  boleh tinggal di satu tempat; dasbor yang menghitungnya sendiri akan
@@ -657,6 +661,9 @@ export interface TransactionItem {
   name: string
   /** Label harga lain yang dipilih kasir; null/absen = harga jual utama. */
   price_label?: string | null
+  /** Ada bila barangnya dijual per IMEI; dipakai saat mengisi IMEI nota. */
+  serial_product_id?: string | null
+  unit_conversion?: number
   product_id: string | null
   product: Product | null
   bundle_id: string | null
@@ -745,6 +752,8 @@ export interface Transaction {
   tier_discount: number
   /** Isian khusus jenis usaha (plat nomor, IMEI, berat timbangan). */
   field_values: TransactionFieldValue[] | null
+  /** IMEI dan garansi barang di nota ini (konter HP). */
+  units?: TransactionUnit[] | null
   /** Tahap cucian yang sedang dikerjakan: wash, iron, atau pack. */
   work_step?: string | null
   order_type: OrderType
@@ -1016,6 +1025,8 @@ export interface StockTransfer {
   transfer_code: string
   quantity: number
   status: 'PENDING' | 'APPROVED' | 'COMPLETED' | 'CANCELED'
+  /** IMEI yang ikut dikirim. */
+  serials?: string[] | null
   notes: string | null
   created_by: string
   creator: { id: string; business: { owner_name: string } } | null
@@ -1454,6 +1465,8 @@ export interface POItem {
   is_weight_based?: boolean
   /** Baris produk yang Lacak Stok-nya mati: diterima tanpa menambah stok. Server lama tidak mengirimnya. */
   stock_untracked?: boolean
+  /** Dijual per IMEI (konter HP): layar terima menanyakan nomornya. */
+  track_serial?: boolean
   /** Harga modal (produk) / HPP rata-rata (bahan) saat ini per satuan dasar. */
   current_cost?: number
   quantity_ordered: number

@@ -106,6 +106,7 @@ const AccountingConnectionPage = lazy(() => import('@/pages/settings/AccountingC
 const FinanceSettingsPage    = lazy(() => import('@/pages/settings/FinanceSettingsPage'))
 const TaxSettingsPage      = lazy(() => import('@/pages/settings/TaxSettingsPage'))
 const ServiceCarePage     = lazy(() => import('@/pages/ServiceCarePage'))
+const SerialsPage         = lazy(() => import('@/pages/SerialsPage'))
 const PharmacySettingsPage = lazy(() => import('@/pages/settings/PharmacySettingsPage'))
 const OrderLettersPage    = lazy(() => import('@/pages/pharmacy/OrderLettersPage'))
 const PurchaseReturnsPage = lazy(() => import('@/pages/pharmacy/PurchaseReturnsPage'))
@@ -501,6 +502,7 @@ export default function App() {
         <Route path="tables-board"              element={<Page element={<TablesOpenOrdersPage />} permission={PERMS.POS_VIEW_TABLES} />} />
         <Route path="timers"                    element={<Page element={<TimersPage />}          permission={PERMS.POS_CREATE_ORDER} />} />
         <Route path="service-care"              element={<Page element={<ServiceCarePage />}     permission={PERMS.POS_CREATE_ORDER} />} />
+        <Route path="serials"                   element={<Page element={<SerialsPage />}         permission={PERMS.POS_CREATE_ORDER} />} />
         <Route path="job-queue"                 element={<Page element={<JobQueuePage />}        permission={PERMS.POS_CREATE_ORDER} />} />
         <Route path="kitchen"                   element={<Page element={<KitchenPage />}         anyOf={[PERMS.POS_VIEW_KDS, PERMS.POS_UPDATE_KDS]} />} />
         <Route path="quotations"                element={<Page element={<QuotationsPage />}      anyOf={[PERMS.POS_CREATE_ORDER, PERMS.REPORTS_VIEW]} />} />

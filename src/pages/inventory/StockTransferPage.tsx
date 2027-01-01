@@ -23,6 +23,8 @@ import { getOutletsByBusiness } from '@/api/outlets'
 import { useAuthStore } from '@/store/authStore'
 import type { StockTransfer, Outlet } from '@/types'
 import { formatDateTime, getErrorMessage } from '@/lib/utils'
+import SerialInput from '@/components/serials/SerialInput'
+import { parseSerials, useIsPhoneShop } from '@/lib/serials'
 import { t } from '@/lib/i18n'
 import { formatStockQuantity, measuredUnitLabel } from '@/lib/money'
 
@@ -62,6 +64,8 @@ export default function StockTransferPage() {
   const [createModal, setCreateModal] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ type: 'approve' | 'complete' | 'cancel'; id: string } | null>(null)
   const [productSearch, setProductSearch] = useState('')
+  const [serials, setSerials] = useState('')
+  const phoneShop = useIsPhoneShop()
 
   // Form state
   const [form, setForm] = useState({
@@ -114,6 +118,7 @@ export default function StockTransferPage() {
   const transferQuantity = stockTransferQuantity(form.quantity, selectedProduct?.quantity, transferIsWeight, selectedProduct?.product?.weight_unit)
   const validTransfer = !!selectedProduct && !!form.from_outlet_id && !!form.to_outlet_id
     && form.from_outlet_id !== form.to_outlet_id && transferQuantity !== null
+  const asksSerial = phoneShop && !!selectedProduct?.product?.track_serial && !selectedProduct.product.has_variant
   const transferUnit = measuredUnitLabel(selectedProduct?.product?.unit?.name, selectedProduct?.product?.weight_unit)
 
   const invalidate = () => {
@@ -127,7 +132,9 @@ export default function StockTransferPage() {
   const createMut = useMutation({
     mutationFn: () => {
       if (!validTransfer || transferQuantity === null) throw new Error(t('inputInvalidNumbers'))
-      return createStockTransfer({ business_id: businessId, ...form, notes: form.notes.trim(), quantity: transferQuantity })
+      const imei = asksSerial ? parseSerials(serials, transferQuantity) : { serials: [] }
+      if ('error' in imei) throw new Error(imei.error)
+      return createStockTransfer({ business_id: businessId, ...form, notes: form.notes.trim(), quantity: transferQuantity, ...(imei.serials.length ? { serials: imei.serials } : {}) })
     },
     onSuccess: () => { toast.success(t('transferCreated')); invalidate(); setCreateModal(false); resetForm() },
     onError: (e) => toast.error(getErrorMessage(e)),
@@ -154,6 +161,7 @@ export default function StockTransferPage() {
   const resetForm = () => {
     setForm({ from_outlet_id: '', to_outlet_id: '', product_id: '', quantity: 1 as number | string, notes: '' })
     setProductSearch('')
+    setSerials('')
   }
 
   const columns = [
@@ -339,6 +347,12 @@ export default function StockTransferPage() {
                 <p className="text-xs text-muted-foreground mb-1">{t('labelQuantity')}</p>
                 <p className="font-medium text-lg">{formatStockQuantity(selected.quantity, selected.product?.is_weight_based, selected.product?.unit?.name, selected.product?.weight_unit)}</p>
               </div>
+              {!!selected.serials?.length && (
+                <div className="col-span-2 bg-muted rounded-xl p-3">
+                  <p className="text-xs text-muted-foreground mb-1">{t('snField')}</p>
+                  <p className="font-medium tabular-nums break-words">{selected.serials.join(', ')}</p>
+                </div>
+              )}
               {selected.notes && (
                 <div className="col-span-2 bg-muted rounded-xl p-3">
                   <p className="text-xs text-muted-foreground mb-1">{t('labelNote')}</p>
@@ -404,6 +418,7 @@ export default function StockTransferPage() {
               onChange={(source) => {
                 setForm(f => ({ ...f, from_outlet_id: source, to_outlet_id: f.to_outlet_id === source ? '' : f.to_outlet_id, product_id: '', quantity: 1 }))
                 setProductSearch('')
+                setSerials('')
               }}
               options={outlets.map(o => ({ value: o.id, label: o.name }))}
               placeholder={t('transferPickSource')}
@@ -452,7 +467,7 @@ export default function StockTransferPage() {
                     <button
                       key={s.product_id}
                       type="button"
-                      onClick={() => setForm(f => ({ ...f, product_id: s.product_id }))}
+                      onClick={() => { setForm(f => ({ ...f, product_id: s.product_id })); setSerials('') }}
                       className={`w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted transition ${form.product_id === s.product_id ? 'bg-blue-50 dark:bg-blue-500/10' : ''}`}
                     >
                       {s.product?.image
@@ -491,6 +506,7 @@ export default function StockTransferPage() {
               className="w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
+          {asksSerial && <SerialInput value={serials} onChange={setSerials} max={transferQuantity ?? 0} itemName={selectedProduct?.product?.name ?? ''} />}
           <div>
             <label htmlFor={`${fieldId}-5`} className="text-xs font-medium text-muted-foreground mb-1 block">{t('labelNoteOptional')}</label>
             <textarea id={`${fieldId}-5`}

@@ -21,6 +21,7 @@ export const createStockTransfer = (data: {
   variant_id?: string | null
   quantity: number
   notes?: string | null
+  serials?: string[]
 }) => api.post<ApiResponse<StockTransfer>>('/stock-transfer', data)
 
 export const getStockTransfersByBusiness = (businessId: string, params?: Record<string, unknown>) =>
