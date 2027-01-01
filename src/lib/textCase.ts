@@ -50,7 +50,9 @@ export function storedText(value: string) {
 }
 
 export function displayedText(value: string) {
-  return mapText(value, text => text.toLowerCase().replace(/(^|[\s\p{P}])\p{L}/gu, word => word.toUpperCase()))
+  return mapText(value, text => text.toLowerCase().replace(/(^|[\s\p{P}])\p{L}/gu, word => word.toUpperCase())
+    .replace(/(^|\s)(Iphone|Ipad)(?=\s|$)/g, (_, gap: string, name: string) => gap + (name === 'Iphone' ? 'iPhone' : 'iPad'))
+    .replace(/(^|[\s/])(\d+)(gb|tb)(?=\s|$)/g, (_, gap: string, size: string, unit: string) => gap + size + unit.toUpperCase()))
 }
 
 const unitWords = new Set(['ml', 'l', 'cc', 'ltr', 'kg', 'g', 'gr', 'mg', 'mcg', 'ons', 'oz', 'm', 'cm', 'mm', 'pcs'])

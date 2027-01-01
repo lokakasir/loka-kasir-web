@@ -2,7 +2,6 @@ import { parseNumericInput, validNumericInput } from '@/lib/materialUnits'
 import NumericInput from '@/components/ui/NumericInput'
 import { useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { UserCheck, CalendarX as CalendarX2, ShieldAlert } from '@/components/icons/loka'
 import Switch from '@/components/ui/Switch'
 import toast from 'react-hot-toast'
 import Header from '@/components/layout/Header'
@@ -56,10 +55,7 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
       <div className="space-y-5">
         <div>
           <label htmlFor={`${fieldId}-1`} className="block text-sm font-medium text-foreground mb-1">
-            <span className="flex items-center gap-1.5">
-              <UserCheck size={14} className="text-muted-foreground" />
-              {t('pharmPharmacistName')}
-            </span>
+            {t('pharmPharmacistName')}
           </label>
           <input id={`${fieldId}-1`}
             type="text"
@@ -72,10 +68,7 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
 
         <div>
           <label htmlFor={`${fieldId}-2`} className="block text-sm font-medium text-foreground mb-1">
-            <span className="flex items-center gap-1.5">
-              <ShieldAlert size={14} className="text-muted-foreground" />
-              {t('pharmPharmacistLicense')}
-            </span>
+            {t('pharmPharmacistLicense')}
           </label>
           <input id={`${fieldId}-2`}
             type="text"
@@ -89,10 +82,7 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
 
         <div>
           <label htmlFor={`${fieldId}-4`} className="block text-sm font-medium text-foreground mb-1">
-            <span className="flex items-center gap-1.5">
-              <ShieldAlert size={14} className="text-muted-foreground" />
-              {t('apkSia')}
-            </span>
+            {t('apkSia')}
           </label>
           <input id={`${fieldId}-4`}
             type="text"
@@ -136,10 +126,7 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
 
         <div>
           <label htmlFor={`${fieldId}-3`} className="block text-sm font-medium text-foreground mb-1">
-            <span className="flex items-center gap-1.5">
-              <CalendarX2 size={14} className="text-muted-foreground" />
-              {t('pharmWarningDays')}
-            </span>
+            {t('pharmWarningDays')}
           </label>
           <NumericInput id={`${fieldId}-3`}
             type="number"

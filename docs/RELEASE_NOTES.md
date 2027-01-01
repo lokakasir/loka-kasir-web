@@ -23,6 +23,9 @@ Riwayat servis dan kedaluwarsa:
   pengingat servis, dan tombol Kirim WA.
 - Kedaluwarsa dibuka untuk minimarket, toko lain, dan F&B lain. Cukup tanggal,
   tanpa nomor batch. Apotek tidak berubah.
+- Tanggal kedaluwarsa tampil sebagai "28 Des 2026". Di HP, baris tab bergeser ke
+  halaman yang sedang dibuka.
+- Halaman daftar menyebut data tetap tersimpan dan bisa diunduh sesudah 14 hari.
 
 # Jadwal kelas mundur & paket bervarian — (belum dirilis)
 

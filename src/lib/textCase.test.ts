@@ -5,6 +5,8 @@ describe('kapitalisasi data', () => {
   it('menyimpan huruf kecil dan menampilkan setiap awal kata besar', () => {
     expect(storedText('nASI GORENG SPESIAL')).toBe('nasi goreng spesial')
     expect(displayedText('nASI GORENG SPESIAL')).toBe('Nasi Goreng Spesial')
+    expect(displayedText('iphone 13 128gb')).toBe('iPhone 13 128GB')
+    expect(displayedText('redmi note 14 8/256gb')).toBe('Redmi Note 14 8/256GB')
     expect(displayedText('  ÉCLAIR\nroti-manis')).toBe('  Éclair\nRoti-Manis')
   })
   it('apotek: satuan sediaan tetap kecil, usaha lain tidak berubah', () => {

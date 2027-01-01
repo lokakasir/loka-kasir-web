@@ -326,7 +326,7 @@ export default function RegisterPage() {
             <div className="lg:hidden text-center mb-6">
               <img src="/logo.svg" alt="Loka Kasir" className="h-9 w-auto mx-auto mb-4" />
               <h1 className="text-xl font-semibold text-foreground">{t('regCreateAccount')}</h1>
-              <p className="text-muted-foreground text-sm mt-1">{t('regFreeTrial')}</p>
+              <p className="text-muted-foreground text-sm mt-1">{t('regFreeTrial')}. {t('regDataKept')}</p>
             </div>
 
             {/* Desktop heading */}
