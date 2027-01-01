@@ -19,10 +19,12 @@ export interface OnlineDeliveryValue {
 const inputCls = 'w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500'
 
 /** Ongkir pesan antar satu outlet: tarif tetap, atau tarif awal + per km. */
-export default function OnlineDeliverySettings({ value, onChange, qrisReady, pointText, onPointText }: {
+export default function OnlineDeliverySettings({ value, onChange, qrisReady, contactReady, pointText, onPointText }: {
   value: OnlineDeliveryValue
   onChange: (patch: Partial<OnlineDeliveryValue>) => void
   qrisReady: boolean
+  /** Alamat dan nomor telepon outlet terisi; kurir butuh keduanya untuk menjemput. */
+  contactReady: boolean
   pointText: string
   onPointText: (v: string) => void
 }) {
@@ -90,6 +92,7 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, poi
 
       {!byDistance && numberField('online_delivery_fee', t('dlvSetFee'), '10000', 10_000_000, t('dlvSetFeeHint'))}
 
+      {byCourier && !contactReady && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{t('crrNeedsContact')}</p>}
       {byCourier && <CourierAccountPanel inputCls={inputCls} />}
 
       {byDistance && (
@@ -107,7 +110,7 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, poi
             {numberField('online_delivery_max_km', t('dlvSetMaxKm'), '10', 1000, t('dlvSetMaxKmHint'))}
           </div>
           <p className="text-xs text-foreground">
-            {t('dlvSetExample', {
+            {byCourier && !value.online_delivery_fee ? t('crrFallbackOff') : t('dlvSetExample', {
               km: formatQuantity(exampleKm),
               fee: formatCurrency(distanceFee({ fee: value.online_delivery_fee, baseKm: value.online_delivery_base_km, perKm: value.online_delivery_per_km }, exampleKm)),
             })}

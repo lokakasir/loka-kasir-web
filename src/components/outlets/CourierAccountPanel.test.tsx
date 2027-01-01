@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import toast from 'react-hot-toast'
 import { deleteCourierAccount, getCourierAccount, saveCourierAccount } from '@/api/courier'
 import { setActiveLocale, t } from '@/lib/i18n'
 import CourierAccountPanel from './CourierAccountPanel'
@@ -72,4 +73,14 @@ it('kurir terakhir tidak bisa dimatikan', async () => {
   await open({ ...connected, couriers: ['grab'] })
   const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
   expect(boxes.map((b) => [b.checked, b.disabled])).toEqual([[false, false], [true, true], [false, false]])
+})
+
+it('alamat webhook dipilih bila browser menolak menyalin', async () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('ditolak')) } })
+  await open(connected)
+  await click(t('crrCopy'))
+  expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('crrCopyFailed'))
+  expect((document.activeElement as HTMLInputElement).value).toBe(connected.webhook_url)
+  if (original) Object.defineProperty(navigator, 'clipboard', original); else delete (navigator as { clipboard?: unknown }).clipboard
 })

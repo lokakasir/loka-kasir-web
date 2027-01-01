@@ -567,6 +567,7 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
                     value={form}
                     onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                     qrisReady={qrisReady}
+                    contactReady={form.address.trim() !== '' && form.phone.trim() !== ''}
                     pointText={pointText}
                     onPointText={setPointDraft}
                   />

@@ -54,6 +54,14 @@ export default function CourierAccountPanel({ inputCls }: { inputCls: string }) 
   const failure = save.error ?? remove.error
   const showForm = !account.connected || editing
   const connect = () => { if (key.trim() && !busy) save.mutate({ api_key: key.trim(), couriers: account.couriers }) }
+  const copyHook = async (url: string) => {
+    try { await navigator.clipboard.writeText(url); toast.success(t('crrCopied')) } catch {
+      const field = document.getElementById(`${id}-hook`) as HTMLInputElement | null
+      field?.focus()
+      field?.select()
+      toast.error(t('crrCopyFailed'))
+    }
+  }
   const toggle = (code: CourierCode) => {
     const next = account.couriers.includes(code) ? account.couriers.filter((c) => c !== code) : [...account.couriers, code]
     if (next.length > 0) save.mutate({ couriers: next })
@@ -64,7 +72,9 @@ export default function CourierAccountPanel({ inputCls }: { inputCls: string }) 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-foreground">{t('crrAccount')}</p>
         <span role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-          {account.connected && <Loka.CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />}
+          {account.connected && (account.test_mode
+            ? <Loka.Flask size={14} className="text-amber-700 dark:text-amber-400" />
+            : <Loka.CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />)}
           {t(!account.connected ? 'crrNotConnected' : account.test_mode ? 'crrConnectedTest' : 'crrConnectedLive')}
         </span>
       </div>
@@ -75,7 +85,7 @@ export default function CourierAccountPanel({ inputCls }: { inputCls: string }) 
         <div className="space-y-2">
           {!account.connected && (
             <ol className="list-decimal pl-4 text-xs text-muted-foreground space-y-1">
-              <li>{t('crrStep1')} <a href={DASHBOARD} target="_blank" rel="noreferrer" className="font-medium text-blue-600 dark:text-blue-400">{t('crrOpenBiteship')}</a></li>
+              <li>{t('crrStep1')} <a href={DASHBOARD} target="_blank" rel="noreferrer" className="font-medium text-blue-600 underline dark:text-blue-400">{t('crrOpenBiteship')}</a></li>
               <li>{t('crrStep2')}</li>
               <li>{t('crrStep3')}</li>
             </ol>
@@ -117,7 +127,7 @@ export default function CourierAccountPanel({ inputCls }: { inputCls: string }) 
               <label htmlFor={`${id}-hook`} className="block text-xs font-medium text-foreground mb-1">{t('crrWebhook')}</label>
               <div className="flex gap-2">
                 <input id={`${id}-hook`} readOnly value={account.webhook_url} onFocus={(e) => e.target.select()} className={`${inputCls} min-w-0`} />
-                <Button type="button" variant="outline" onClick={() => void navigator.clipboard.writeText(account.webhook_url!).then(() => toast.success(t('crrCopied')))}>{t('crrCopy')}</Button>
+                <Button type="button" variant="outline" onClick={() => void copyHook(account.webhook_url!)}>{t('crrCopy')}</Button>
               </div>
               <p className="text-xs text-muted-foreground mt-1">{t('crrWebhookHint')}</p>
             </div>
