@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useId } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Plus, Cart as ShoppingCart, Sparkles } from '@/components/icons/loka'
 import { ActionButton, DeleteButton } from '@/components/ui/RowActions'
@@ -54,6 +54,13 @@ import {
   productUnitOptions,
   type POUnitOption,
 } from '@/lib/purchaseOrderLines'
+
+import BatchDraftInput from '@/components/pharmacy/BatchDraftInput'
+import InvoiceScanButton, { InvoiceScanNotes } from '@/components/pharmacy/InvoiceScanButton'
+import { batchPayload, emptyBatch, type BatchDraft } from '@/lib/pharmacyBatches'
+import { INVOICE_SCAN_ENABLED, scanUnit, trustedMatch } from '@/lib/invoiceScan'
+import { useIsPharmacy } from '@/hooks/usePharmacy'
+import type { InvoiceScan, InvoiceScanLine } from '@/api/pharmacyOps'
 
 // ─── Status helpers ──────────────────────────────────────────────────────────
 
@@ -118,6 +125,10 @@ interface CreatePORow {
   subtotal?: string
   /** Produk tanpa varian yang Lacak Stok-nya mati — penerimaannya tidak menambah stok. */
   stock_untracked?: boolean
+  /** Lot dan kedaluwarsa (apotek, Pembelian langsung). */
+  batches?: BatchDraft[]
+  /** Nama di faktur bila barisnya berasal dari foto — untuk dicocokkan pemilik. */
+  scanned_name?: string
 }
 
 /** Satu entri di daftar pencarian produk — varian ditampilkan satu per satu. */
@@ -180,6 +191,8 @@ function CreatePOModal({
 }) {
   const fieldId = useId()
   const { selected: activeOutlet } = useOutletStore()
+  const isPharmacy = useIsPharmacy()
+  const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const { can } = usePermissions()
   // Memilih akun menulis buku Kas & Rekening: hanya untuk pemegang izinnya.
   const canCashBook = direct && can(PERMS.FINANCE_CASH_BOOK)
@@ -258,12 +271,17 @@ function CreatePOModal({
     })
   }
 
-  function addProductRow(pick: ProductPick) {
+  function addProductRow(pick: ProductPick, scanned?: InvoiceScanLine) {
     const { option, variant } = pick
     const units = option.is_weight_based
       ? measureUnitOptions(option.base_unit)
       : productUnitOptions(option.base_unit, option.has_variant ? [] : option.sale_units)
     const cost = (variant ? variant.last_unit_cost ?? variant.current_cost : option.last_unit_cost ?? option.current_cost) ?? 0
+    const unit = scanned ? scanUnit(units, scanned.unit) : units.find(u => u.factor === 1) ?? units[0]
+    const quantity = scanned && scanned.quantity > 0 ? String(scanned.quantity) : '1'
+    // Total baris faktur didahulukan: diskon PBF biasanya sudah termasuk di sana.
+    const subtotal = scanned && scanned.amount > 0 ? String(scanned.amount) : undefined
+    const scannedCost = subtotal ? splitSubtotal(subtotal, quantity) : scanned && scanned.unit_cost > 0 ? String(scanned.unit_cost) : null
     appendRow({
       kind: 'product',
       product_id: option.product_id,
@@ -271,11 +289,33 @@ function CreatePOModal({
       name: pick.label,
       base_unit: option.base_unit,
       units,
-      unitKey: units.find(unit => unit.factor === 1)?.key ?? units[0].key,
-      quantity_ordered: '1',
-      unit_cost: String(cost),
+      unitKey: unit.key,
+      quantity_ordered: quantity,
+      unit_cost: scannedCost ?? String(cost),
+      subtotal: scannedCost ? subtotal : undefined,
+      scanned_name: scanned?.name,
+      batches: scanned?.batch_code || scanned?.expiry_date ? [{ ...emptyBatch(), code: scanned.batch_code, expiry: scanned.expiry_date }] : undefined,
       stock_untracked: !variant && !option.has_variant && !option.track_stock,
     })
+  }
+
+  /** Foto faktur → baris usulan. Yang tidak dikenali disebut, bukan ditebak. */
+  async function applyScan(result: InvoiceScan) {
+    const unmatched: string[] = []
+    for (const line of result.lines ?? []) {
+      const match = trustedMatch(line)
+      const found = match && activeOutlet
+        ? flattenProducts((await searchPOProducts({ search: match.name, outlet_id: activeOutlet.id, limit: 20 })).data.data ?? [])
+          .find(pick => pick.option.product_id === match.product_id && (pick.variant?.id ?? null) === match.variant_id)
+        : undefined
+      if (found) addProductRow(found, line)
+      else unmatched.push(line.name)
+    }
+    if (result.supplier_id) setSupplierId(result.supplier_id)
+    if (result.invoice_date) setOrderDate(result.invoice_date)
+    if (result.due_date) setDueDate(result.due_date)
+    if (result.invoice_number) setNotes(current => current || t('apkScanNote', { number: result.invoice_number }))
+    setScan({ result, unmatched })
   }
 
   function updateRow(key: number, field: 'quantity_ordered' | 'unit_cost' | 'subtotal', val: string) {
@@ -353,6 +393,7 @@ function CreatePOModal({
     setNotes('')
     setRows([])
     setItemSearch('')
+    setScan(null)
   }
 
   function handleClose() {
@@ -376,7 +417,10 @@ function CreatePOModal({
         toast.error(t('poWholeQty', { name: row.name, unit: row.base_unit }))
         return
       }
+      const lots = direct && isPharmacy && row.kind === 'product' && !row.stock_untracked ? batchPayload(row.batches ?? [], quantity) : { batches: [] }
+      if ('error' in lots) { toast.error(`${row.name}: ${t(lots.error)}`); return }
       items.push({
+        ...(lots.batches.length ? { batches: lots.batches } : {}),
         ...(row.kind === 'product'
           ? { product_id: row.product_id, variant_id: row.variant_id, unit_id: unit?.unitId, use_purchase_unit: unit?.purchaseUnit }
           : { raw_material_id: row.raw_material_id }),
@@ -498,6 +542,13 @@ function CreatePOModal({
           />
         </div>
 
+        {INVOICE_SCAN_ENABLED && isPharmacy && activeOutlet && (
+          <div className="space-y-2">
+            <InvoiceScanButton onResult={applyScan} />
+            {scan && <InvoiceScanNotes scan={scan.result} unmatched={scan.unmatched} />}
+          </div>
+        )}
+
         {/* Items section */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -597,6 +648,13 @@ function CreatePOModal({
                         <p className="text-xs text-muted-foreground">{row.kind === 'product' ? t('poKindProduct') : t('poKindMaterial')}</p>
                         {row.stock_untracked && (
                           <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{t('poUntrackedRowNote')}</p>
+                        )}
+                        {row.scanned_name && <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{t('apkScanRow', { name: row.scanned_name })}</p>}
+                        {direct && isPharmacy && row.kind === 'product' && !row.stock_untracked && (
+                          <div className="mt-2 min-w-72">
+                            <BatchDraftInput value={row.batches ?? []} unit={row.base_unit || 'pcs'} itemName={row.name}
+                              onChange={batches => setRows(prev => prev.map(r => r._key === row._key ? { ...r, batches } : r))} />
+                          </div>
                         )}
                       </td>
                       <td data-label={t('labelUnit')} className="px-3 py-2 text-muted-foreground text-xs">
@@ -768,6 +826,9 @@ function ViewPOModal({
   const qc = useQueryClient()
   const { can } = usePermissions()
   const canWrite = can(PERMS.INVENTORY_PURCHASE_ORDER)
+  const isPharmacy = useIsPharmacy()
+  const [receiveBatches, setReceiveBatches] = useState<Record<string, BatchDraft[]>>({})
+  const [scan, setScan] = useState<{ result: InvoiceScan; unmatched: string[] } | null>(null)
   const [showReceive, setShowReceive] = useState(false)
   const [receiveQtys, setReceiveQtys] = useState<Record<string, string>>({})
   const [receiveCosts, setReceiveCosts] = useState<Record<string, string>>({})
@@ -796,7 +857,7 @@ function ViewPOModal({
       // bahan, stok outlet, produk, dan saran restok — bukan hanya satu.
       qc.invalidateQueries({ predicate: (q) => {
         const key = String(q.queryKey[0])
-        return key.startsWith('raw-material') || key.startsWith('outlet-stock') || key.startsWith('product')
+        return key.startsWith('raw-material') || key.startsWith('outlet-stock') || key.startsWith('product') || key.startsWith('pharmacy')
       } })
       qc.invalidateQueries({ queryKey: ['purchase-order-restock-suggestions'] })
       // Barang diterima = hutang supplier bertambah.
@@ -811,6 +872,44 @@ function ViewPOModal({
 
   const unitOf = (item: POItem) => poItemUnitOptions(item).find(unit => unit.key === receiveUnits[item.id]) ?? defaultReceiveUnit(item, 0)
 
+  const takesBatches = (item: POItem) => isPharmacy && isProductItem(item) && !item.stock_untracked
+
+  /** Foto faktur → jumlah, harga, dan batch barang yang memang ada di PO ini. */
+  function applyScan(result: InvoiceScan) {
+    if (!po) return
+    const unmatched: string[] = []
+    const qtys: Record<string, string> = {}
+    const costs: Record<string, string> = {}
+    const units: Record<string, string> = {}
+    const lots: Record<string, BatchDraft[]> = {}
+    for (const line of result.lines ?? []) {
+      const item = po.items.find(candidate => isProductItem(candidate) && candidate.quantity_received < candidate.quantity_ordered
+        && (line.matches ?? []).some(m => m.score >= 0.5 && m.product_id === candidate.product_id && (m.variant_id ?? null) === (candidate.variant_id ?? null)))
+      if (!item || line.quantity <= 0) { unmatched.push(line.name); continue }
+      const unit = scanUnit(poItemUnitOptions(item), line.unit)
+      const base = convertMaterialQuantity(line.quantity, unit.factor)
+      // Dua baris faktur untuk obat yang sama = dua batch: jumlahnya dijumlahkan.
+      const previous = qtys[item.id] ? convertMaterialQuantity(parseNumericInput(qtys[item.id]), poItemUnitOptions(item).find(u => u.key === units[item.id])?.factor ?? 1) : 0
+      const same = !units[item.id] || units[item.id] === unit.key
+      const target = same ? unit : poItemUnitOptions(item)[0]
+      units[item.id] = target.key
+      qtys[item.id] = String(convertMaterialQuantity(previous + base, 1 / target.factor))
+      const cost = line.amount > 0 ? line.amount / line.quantity : line.unit_cost
+      if (cost > 0) costs[item.id] = String(convertMaterialQuantity(cost, target.factor / unit.factor))
+      if (line.batch_code || line.expiry_date) {
+        lots[item.id] = [...(lots[item.id] ?? []), { code: line.batch_code, expiry: line.expiry_date, quantity: Number.isInteger(base) ? String(base) : '' }]
+      }
+    }
+    // Yang tidak ada di faktur diisi 0: barangnya memang belum datang.
+    if (Object.keys(qtys).length > 0) {
+      setReceiveQtys(Object.fromEntries(po.items.map(item => [item.id, qtys[item.id] ?? '0'])))
+      setReceiveUnits(prev => ({ ...prev, ...units }))
+      setReceiveCosts(prev => ({ ...prev, ...costs }))
+      setReceiveBatches(lots)
+    }
+    setScan({ result, unmatched })
+  }
+
   function handleReceive() {
     if (!po || !receiveValid) { toast.error(t('inputInvalidNumbers')); return }
     const items: ReceiveItemPayload[] = []
@@ -824,7 +923,9 @@ function ViewPOModal({
       if (isProductItem(item) && !Number.isInteger(quantity)) {
         toast.error(t('poWholeQty', { name: poItemName(item), unit: item.unit_alias })); return
       }
-      items.push({ item_id: item.id, quantity_received: quantity, unit_cost: parsedCost / factor })
+      const lots = takesBatches(item) ? batchPayload(receiveBatches[item.id] ?? [], quantity) : { batches: [] }
+      if ('error' in lots) { toast.error(`${poItemName(item)}: ${t(lots.error)}`); return }
+      items.push({ item_id: item.id, quantity_received: quantity, unit_cost: parsedCost / factor, ...(lots.batches.length ? { batches: lots.batches } : {}) })
     }
     if (items.some(item => !Number.isFinite(item.quantity_received) || item.quantity_received < 0 || !Number.isFinite(item.unit_cost) || item.unit_cost < 0) || !items.some(item => item.quantity_received > 0)) {
       toast.error(t('inputInvalidNumbers')); return
@@ -853,6 +954,8 @@ function ViewPOModal({
     setReceiveUnits(units)
     setReceiveQtys(qtys)
     setReceiveCosts(costs)
+    setReceiveBatches({})
+    setScan(null)
     setUpdateCost(true)
     setReceivedDate(todayISODate())
     setShowReceive(true)
@@ -999,6 +1102,15 @@ function ViewPOModal({
               belum menerima apa pun tidak punya apa-apa untuk dibayar. */}
           {(po.status !== 'cancelled' || (po.received_amount ?? 0) > 0) && <POPaymentSection po={po} />}
 
+          {isPharmacy && canWrite && hasProducts && po.status !== 'cancelled' && (
+            <div className="flex flex-wrap gap-2">
+              <Link to={`/pharmacy/order-letters?po=${po.id}`} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">{t('apkLetterCreate')}</Link>
+              {(po.status === 'received' || po.status === 'partial_received') && (
+                <Link to={`/pharmacy/returns?po=${po.id}`} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">{t('apkReturnCreate')}</Link>
+              )}
+            </div>
+          )}
+
           {/* Receive & cancel/delete actions */}
           {!showReceive && (canReceive || (canWrite && (onCancel || onDelete))) && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
@@ -1046,6 +1158,12 @@ function ViewPOModal({
                     <p className="font-semibold text-sm">{t('poUntrackedWarnTitle')}</p>
                     <p className="mt-0.5">{t('poUntrackedWarnBody', { items: untrackedItems.map(poItemName).join(', ') })}</p>
                   </div>
+                </div>
+              )}
+              {INVOICE_SCAN_ENABLED && isPharmacy && hasProducts && (
+                <div className="space-y-2 border-b border-border px-4 py-3">
+                  <InvoiceScanButton onResult={applyScan} />
+                  {scan && <InvoiceScanNotes scan={scan.result} unmatched={scan.unmatched} />}
                 </div>
               )}
               <div className="divide-y divide-border">
@@ -1097,6 +1215,12 @@ function ViewPOModal({
                           }
                         />
                       </div>
+                      {takesBatches(item) && (
+                        <div className="sm:col-span-12">
+                          <BatchDraftInput value={receiveBatches[item.id] ?? []} unit={item.unit_alias || 'pcs'} itemName={poItemName(item)}
+                            onChange={next => setReceiveBatches(prev => ({ ...prev, [item.id]: next }))} />
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -1222,7 +1346,7 @@ export default function PurchaseOrdersPage() {
     }
     qc.invalidateQueries({ predicate: (q) => {
       const key = String(q.queryKey[0])
-      return key.startsWith('raw-material') || key.startsWith('outlet-stock') || key.startsWith('product')
+      return key.startsWith('raw-material') || key.startsWith('outlet-stock') || key.startsWith('product') || key.startsWith('pharmacy')
     } })
   }
 

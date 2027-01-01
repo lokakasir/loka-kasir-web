@@ -1,10 +1,12 @@
 import axios from 'axios'
 import toast from 'react-hot-toast'
+import { useAuthStore } from '@/store/authStore'
 import { useOutletStore } from '@/store/outletStore'
 import { isClosed, useSubscriptionStore } from '@/store/subscriptionStore'
 import { queryClient } from './queryClient'
 import { activeLocale } from './i18n'
-import { normalizeTextData } from './textCase'
+import { isPharmacyBusiness } from './pharmacyBatches'
+import { displayedText, medicineText, normalizeTextData } from './textCase'
 import { errorCodeOf, getErrorMessage } from './utils'
 
 /**
@@ -46,7 +48,8 @@ function normalizeResponse(response: import('axios').AxiosResponse) {
   // Nama kanal Duitku sudah ditulis rapi di server ("ShopeePay QRIS", "BNI VA");
   // title case akan merusak singkatan menjadi "Shopeepay Qris".
   if (response.config.url?.split('?')[0].endsWith('/payment-order/methods')) return response
-  response.data = normalizeTextData(response.data, 'display')
+  const pharmacy = isPharmacyBusiness(useAuthStore.getState().user?.business)
+  response.data = normalizeTextData(response.data, 'display', pharmacy ? medicineText : displayedText)
   return response
 }
 

@@ -12,6 +12,9 @@ import {
   daysUntilExpiry,
   type ExpiringBatch, type ProductBatch,
 } from '@/api/pharmacy'
+import { getUnbatched, type UnbatchedStock } from '@/api/pharmacyOps'
+import { ActionButton } from '@/components/ui/RowActions'
+import { useIsPharmacy } from '@/hooks/usePharmacy'
 import { getOutletStocksAll } from '@/api/stock'
 import { useOutletStore } from '@/store/outletStore'
 import { drugClassAccent } from '@/lib/constants'
@@ -58,15 +61,22 @@ function SummaryTile({ label, value, count, tone }: {
 
 // ─── Modal batch per produk ──────────────────────────────────────────────────
 
-function BatchModal({ open, onClose, productId, productName, outletId }: {
+function BatchModal({ open, onClose, productId, productName, outletId, variantId, unbatched = 0 }: {
   open: boolean; onClose: () => void
   productId: string; productName: string; outletId: string
+  /** Varian yang batchnya diisi; hanya dari daftar stok tanpa batch. */
+  variantId?: string
+  /** Stok produk ini yang belum punya batch. */
+  unbatched?: number
 }) {
   const qc = useQueryClient()
   const [editing, setEditing] = useState<ProductBatch | null>(null)
   const [code, setCode] = useState('')
   const [expiry, setExpiry] = useState('')
-  const [quantity, setQuantity] = useState('')
+  const [quantity, setQuantity] = useState(unbatched > 0 ? String(unbatched) : '')
+  // Obat yang sudah di rak hanya perlu dicatat batchnya; menambah stok lagi
+  // akan membuatnya terhitung dua kali.
+  const [existing, setExisting] = useState(unbatched > 0)
   const [note, setNote] = useState('')
 
   const { data: batches = [] } = useQuery({
@@ -82,6 +92,7 @@ function BatchModal({ open, onClose, productId, productName, outletId }: {
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['pharmacy-batches'] })
     void qc.invalidateQueries({ queryKey: ['pharmacy-expiring'] })
+    void qc.invalidateQueries({ queryKey: ['pharmacy-unbatched'] })
     void qc.invalidateQueries({ queryKey: ['outlet-stocks'] })
     void qc.invalidateQueries({ queryKey: ['outlet-stocks-all'] })
     void qc.invalidateQueries({ queryKey: ['outlet-stocks-selector'] })
@@ -99,6 +110,8 @@ function BatchModal({ open, onClose, productId, productName, outletId }: {
         expiry_date: expiry,
         quantity: Number(quantity),
         note: note || undefined,
+        product_variant_id: variantId,
+        from_existing_stock: existing || undefined,
       })
     },
     onSuccess: () => { invalidate(); reset(); toast.success(t('saved')) },
@@ -140,6 +153,10 @@ function BatchModal({ open, onClose, productId, productName, outletId }: {
             <NumericInput type="number" min={1}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
               value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" />
+            <label className="mt-2 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={existing} onChange={e => setExisting(e.target.checked)} />
+              <span>{t('apkExistingStock')}<span className="block text-xs text-muted-foreground">{t('apkExistingStockHint')}</span></span>
+            </label>
           </div>
         )}
         <div className="flex gap-2">
@@ -216,7 +233,9 @@ function BatchModal({ open, onClose, productId, productName, outletId }: {
 
 export default function ExpiryPage() {
   const outletId = useOutletStore(s => s.selected?.id) ?? ''
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
+  const [picked, setPicked] = useState<{ id: string; name: string; variantId?: string; unbatched?: number } | null>(null)
+  const isPharmacy = useIsPharmacy()
+  const unbatched = useQuery({ queryKey: ['pharmacy-unbatched', outletId], queryFn: () => getUnbatched(outletId || undefined), enabled: isPharmacy })
 
   const { data: board, isLoading } = useQuery({
     queryKey: ['pharmacy-expiring', outletId],
@@ -284,6 +303,24 @@ export default function ExpiryPage() {
         ]}
       />
 
+      {(unbatched.data?.length ?? 0) > 0 && (
+        <section className="space-y-2 pt-2">
+          <div>
+            <h2 className="font-semibold">{t('apkUnbatchedTitle')}</h2>
+            <p className="text-sm text-muted-foreground">{t('apkUnbatchedHint')}</p>
+          </div>
+          <DataTable<UnbatchedStock> framed data={unbatched.data ?? []}
+            columns={[
+              { key: 'product_name', label: t('pharmProduct'), render: r => <div><p className="font-medium">{r.product_name}</p>{!outletId && <p className="text-xs text-muted-foreground">{r.outlet_name}</p>}</div> },
+              { key: 'stock', label: t('apkStock'), render: r => formatQuantity(r.stock) },
+              { key: 'unbatched', label: t('apkUnbatchedQty'), render: r => <span className="font-semibold">{formatQuantity(r.unbatched)}</span> },
+              { key: 'actions', label: t('labelActions'), render: r => r.outlet_id === outletId && (
+                <ActionButton variant="edit" onClick={() => setPicked({ id: r.product_id, name: r.product_name, variantId: r.product_variant_id ?? undefined, unbatched: r.unbatched })}>{t('apkBatchAdd')}</ActionButton>
+              ) },
+            ]} />
+        </section>
+      )}
+
       {/* Membuka batch produk mana pun, termasuk yang belum punya batch. */}
       <details className="rounded-xl border border-border p-4">
         <summary className="cursor-pointer text-sm font-medium">{t('pharmBatchTitle')}</summary>
@@ -303,7 +340,7 @@ export default function ExpiryPage() {
 
       {picked && (
         <BatchModal open onClose={() => setPicked(null)} outletId={outletId}
-          productId={picked.id} productName={picked.name} />
+          productId={picked.id} productName={picked.name} variantId={picked.variantId} unbatched={picked.unbatched} />
       )}
     </div>
   )

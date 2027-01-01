@@ -4,6 +4,7 @@ import Header from '@/components/layout/Header'
 import { DataTable } from '@/components/ui/Table'
 import ReportDateRange from '@/components/reports/ReportDateRange'
 import { getControlledLedger, getDrugClassReport, type ControlledLedgerRow, type DrugClassSalesRow } from '@/api/pharmacy'
+import { getPareto, getSipnap, type NarcoticsRow, type ParetoRow } from '@/api/pharmacyOps'
 import { useOutletStore } from '@/store/outletStore'
 import { drugClassAccent } from '@/lib/constants'
 import { monthStartISO } from '@/lib/reportRange'
@@ -14,6 +15,19 @@ import type { MessageKey } from '@/lib/messages'
 
 const classLabel = (c: string) => (c ? t(`drugClass${c}` as MessageKey) : t('pharmClassUnset'))
 
+type Tab = 'class' | 'controlled' | 'sipnap' | 'pareto'
+const TABS: { key: Tab; label: MessageKey }[] = [
+  { key: 'class', label: 'pharmReportByClassShort' },
+  { key: 'controlled', label: 'pharmReportControlledShort' },
+  { key: 'sipnap', label: 'apkSipnapTab' },
+  { key: 'pareto', label: 'apkParetoTab' },
+]
+const PARETO_TONE = {
+  A: 'border-green-300 bg-green-50 text-green-800 dark:border-green-500/30 dark:bg-green-500/15 dark:text-green-300',
+  B: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+  C: 'border-border bg-muted text-muted-foreground',
+}
+
 /**
  * Laporan Apotek — padanan layar di aplikasi kasir:
  * rekap penjualan per golongan obat, dan catatan keluar narkotika &
@@ -22,7 +36,8 @@ const classLabel = (c: string) => (c ? t(`drugClass${c}` as MessageKey) : t('pha
  */
 export default function PharmacyReportPage() {
   const outletId = useOutletStore(s => s.selected?.id)
-  const [tab, setTab] = useState<'class' | 'controlled'>('class')
+  const [tab, setTab] = useState<Tab>('class')
+  const [month, setMonth] = useState(() => todayISODate().slice(0, 7))
   const [range, setRange] = useState({ from: monthStartISO(), to: todayISODate() })
   const params = { outlet_id: outletId, start_date: range.from, end_date: range.to }
 
@@ -38,6 +53,16 @@ export default function PharmacyReportPage() {
     select: r => r.data.data ?? [],
     enabled: tab === 'controlled',
   })
+  const sipnap = useQuery({
+    queryKey: ['pharmacy-sipnap', outletId, month],
+    queryFn: () => getSipnap({ outlet_id: outletId, month }),
+    enabled: tab === 'sipnap' && !!month,
+  })
+  const pareto = useQuery({
+    queryKey: ['pharmacy-pareto', params],
+    queryFn: () => getPareto(params),
+    enabled: tab === 'pareto',
+  })
   const subtitle = `${formatDate(range.from)} – ${formatDate(range.to)}`
 
   return (
@@ -45,15 +70,21 @@ export default function PharmacyReportPage() {
       <Header title={t('pharmReportTitle')} subtitle={t('pharmReportSubtitle')} />
       <div className="page-content flex-1 min-h-0 min-w-0 overflow-y-auto p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex gap-2">
-            {(['class', 'controlled'] as const).map(k => (
+          <div className="flex flex-wrap gap-2">
+            {TABS.map(({ key: k, label }) => (
               <button key={k} type="button" onClick={() => setTab(k)} data-pharm-tab={k}
                 className={`px-3 py-1.5 text-sm rounded-full border ${tab === k ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
-                {k === 'class' ? t('pharmReportByClassShort') : t('pharmReportControlledShort')}
+                {t(label)}
               </button>
             ))}
           </div>
-          <ReportDateRange from={range.from} to={range.to} maxDate={todayISODate()} onChange={setRange} />
+          {tab === 'sipnap' ? (
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">{t('apkMonth')}</span>
+              <input type="month" value={month} max={todayISODate().slice(0, 7)} onChange={e => setMonth(e.target.value)}
+                className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground" />
+            </label>
+          ) : <ReportDateRange from={range.from} to={range.to} maxDate={todayISODate()} onChange={setRange} />}
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4">
@@ -79,6 +110,57 @@ export default function PharmacyReportPage() {
                 { key: 'revenue', label: t('pharmColRevenue'), render: r => <span className="font-semibold">{formatCurrency(r.revenue)}</span> },
               ]}
             />
+          ) : tab === 'sipnap' ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{t('apkSipnapHint')}</p>
+              <DataTable<NarcoticsRow>
+                data={sipnap.data?.rows ?? []} loading={sipnap.isLoading} error={sipnap.error} onRetry={() => void sipnap.refetch()}
+                emptyMessage={t('apkSipnapEmpty')}
+                exportOptions={{
+                  filename: `rekap-sipnap-${month}`, title: t('apkSipnapTitle'), subtitle: month, withTotal: false,
+                  rows: rows => rows.map(r => ({
+                    [t('pharmProduct')]: r.name, [t('pharmDrugClass')]: classLabel(r.drug_class), [t('pharmActiveIngredient')]: r.active_substance,
+                    [t('apkStrengthForm')]: r.strength_form, [t('labelUnit')]: r.unit, [t('apkOpening')]: r.opening, [t('apkInPbf')]: r.received_pbf,
+                    [t('apkInOther')]: r.received_other, [t('apkOutSale')]: r.dispensed, [t('apkOutReturn')]: r.returned_pbf, [t('apkOutOther')]: r.other_out, [t('apkClosing')]: r.closing,
+                  })),
+                }}
+                columns={[
+                  { key: 'name', label: t('pharmProduct'), render: r => (
+                    <div><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{[r.drug_class && classLabel(r.drug_class), r.special_class && t(`apkSpecial${r.special_class}` as MessageKey), r.active_substance, r.strength_form].filter(Boolean).join(' · ')}</p></div>
+                  ) },
+                  { key: 'opening', label: t('apkOpening'), render: r => formatQuantity(r.opening) },
+                  { key: 'received_pbf', label: t('apkInPbf'), render: r => formatQuantity(r.received_pbf) },
+                  { key: 'received_other', label: t('apkInOther'), render: r => formatQuantity(r.received_other) },
+                  { key: 'dispensed', label: t('apkOutSale'), render: r => formatQuantity(r.dispensed) },
+                  { key: 'returned_pbf', label: t('apkOutReturn'), render: r => formatQuantity(r.returned_pbf) },
+                  { key: 'other_out', label: t('apkOutOther'), render: r => formatQuantity(r.other_out) },
+                  { key: 'closing', label: t('apkClosing'), render: r => <span className="font-semibold">{formatQuantity(r.closing)}</span> },
+                ]}
+              />
+            </div>
+          ) : tab === 'pareto' ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{t('apkParetoHint')}</p>
+              <DataTable<ParetoRow>
+                data={pareto.data?.rows ?? []} loading={pareto.isLoading} error={pareto.error} onRetry={() => void pareto.refetch()}
+                emptyMessage={t('pharmReportEmpty')}
+                exportOptions={{
+                  filename: `pareto-obat-${range.from}-${range.to}`, title: t('apkParetoTab'), subtitle, withTotal: false,
+                  rows: rows => rows.map(r => ({
+                    [t('apkParetoClass')]: r.class, [t('pharmProduct')]: r.name, [t('pharmColQtySold')]: r.quantity, [t('pharmColRevenue')]: r.revenue,
+                    [t('apkProfit')]: r.profit, [t('apkShare')]: r.share, [t('apkStock')]: r.stock,
+                  })),
+                }}
+                columns={[
+                  { key: 'class', label: t('apkParetoClass'), render: r => <span className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${PARETO_TONE[r.class]}`}>{r.class}</span> },
+                  { key: 'name', label: t('pharmProduct'), render: r => <span className="font-medium">{r.name}</span> },
+                  { key: 'quantity', label: t('pharmColQtySold'), render: r => formatQuantity(r.quantity) },
+                  { key: 'revenue', label: t('pharmColRevenue'), render: r => <div><p className="font-semibold">{formatCurrency(r.revenue)}</p><p className="text-xs text-muted-foreground">{formatQuantity(r.share)}%</p></div> },
+                  { key: 'profit', label: t('apkProfit'), render: r => formatCurrency(r.profit) },
+                  { key: 'stock', label: t('apkStock'), render: r => formatQuantity(r.stock) },
+                ]}
+              />
+            </div>
           ) : (
             <DataTable<ControlledLedgerRow>
               data={controlled.data ?? []} loading={controlled.isLoading} error={controlled.error} onRetry={() => void controlled.refetch()}

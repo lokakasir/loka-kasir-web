@@ -10,6 +10,7 @@ import type { ApiResponse } from '@/types'
 export interface ProductBatch {
   id: string
   product_id: string
+  product_variant_id?: string | null
   batch_code: string
   expiry_date: string
   quantity: number
@@ -49,6 +50,14 @@ export interface PharmacySettings {
   pharmacist_license: string
   expiry_warning_days: number
   block_expired_sale: boolean
+  /** Nomor SIA; tercetak di surat pesanan dan salinan resep. */
+  pharmacy_license?: string
+  /** Keduanya wajib tercetak di surat pesanan. */
+  pharmacist_phone?: string
+  pharmacy_city?: string
+  /** Jasa racik dan kemasan bawaan saat kasir mengisi resep. */
+  default_tuslah?: number
+  default_embalase?: number
 }
 
 export interface DrugClassSalesRow {
@@ -80,10 +89,13 @@ export const receiveBatch = (
   outletId: string,
   data: {
     product_id: string
+    product_variant_id?: string
     batch_code: string
     expiry_date: string
     quantity: number
     note?: string
+    /** Barangnya sudah ada di stok: hanya dicatat batchnya, stok tidak bertambah. */
+    from_existing_stock?: boolean
   },
 ) => api.post<ApiResponse<ProductBatch>>('/pharmacy/batch', data, { params: { outlet_id: outletId } })
 

@@ -26,6 +26,8 @@ const freeTextFields = new Set(['notes', 'note', 'note_text'])
  * huruf besar tiap kata membuatnya "Bca" di halaman daftar.
  */
 const verbatimNameFields = new Set(['bank_name'])
+/** Gelar apoteker ("apt. …, S.Farm.") tercetak di surat resmi: simpan seperti diketik. */
+const verbatimWhenStored = new Set(['pharmacist_name'])
 const lowerOnlyFields = new Set(['email', 'username', 'instagram_handle'])
 const protectedText = /(https?:\/\/[^\s]+|\b[^\s@]+@[^\s@]+\.[^\s@]+)/giu
 
@@ -51,13 +53,32 @@ export function displayedText(value: string) {
   return mapText(value, text => text.toLowerCase().replace(/(^|[\s\p{P}])\p{L}/gu, word => word.toUpperCase()))
 }
 
+const unitWords = new Set(['ml', 'l', 'cc', 'ltr', 'kg', 'g', 'gr', 'mg', 'mcg', 'ons', 'oz', 'm', 'cm', 'mm', 'pcs'])
+const legalForms = new Set(['pbf', 'pt', 'cv', 'ud'])
+
+/**
+ * Nama untuk usaha Apotek: "amoxicillin 500 mg" → "Amoxicillin 500 mg", "pbf
+ * sehat" → "PBF Sehat". Title case biasa menulis "500 Mg" di surat pesanan,
+ * padahal satuan sediaan berhuruf kecil. Seperti server dan aplikasi kasir,
+ * nama yang sudah punya huruf besar dibiarkan apa adanya.
+ */
+export function medicineText(value: string) {
+  if (value !== value.toLowerCase()) return value
+  return value.split(' ').map(word => {
+    const bare = word.replace(/[^\p{L}\d]/gu, '')
+    if (unitWords.has(bare) || /^\d/.test(bare)) return word
+    return legalForms.has(bare) ? word.toUpperCase() : displayedText(word)
+  }).join(' ')
+}
+
 /** Return a new object, preserving non-JSON payloads and technical fields. */
-export function normalizeTextData<T>(data: T, mode: 'storage' | 'display'): T {
+export function normalizeTextData<T>(data: T, mode: 'storage' | 'display', toDisplay = displayedText): T {
   const visit = (value: unknown, key = ''): unknown => {
     if (typeof value === 'string') {
       if (mode === 'storage' && lowerOnlyFields.has(key)) return value.toLowerCase()
       if (mode === 'display' && isUnitSymbol(key, value)) return value
-      return humanTextField(key) ? (mode === 'storage' ? storedText(value) : displayedText(value)) : value
+      if (mode === 'storage' && verbatimWhenStored.has(key)) return value.trim()
+      return humanTextField(key) ? (mode === 'storage' ? storedText(value) : toDisplay(value)) : value
     }
     if (Array.isArray(value)) return value.map(item => visit(item, key))
     if (value && Object.getPrototypeOf(value) === Object.prototype) {

@@ -25,6 +25,7 @@ import {
 import BarcodeField from '@/components/products/BarcodeField'
 import { verticalExamples } from '@/lib/verticalExamples'
 import { hasServiceQueue } from '@/lib/serviceQueue'
+import { getProductDetail, saveProductDetail, type ProductDetail } from '@/api/pharmacyOps'
 import { DRUG_CLASSES, drugClassAccent, drugClassRequiresPrescription } from '@/lib/constants'
 import { useAuthStore } from '@/store/authStore'
 import type { Product, Category, Brand, Unit, Tax, Outlet, StaffCommissionType } from '@/types'
@@ -294,6 +295,16 @@ export default function ProductFormModal({
   const isPharmacy =
     business?.business_vertical?.code?.toUpperCase() === 'APOTEK'
   const showPharmacyFields = isPharmacy || Boolean(editProduct?.drug_class)
+
+  // Keterangan untuk surat pesanan dan SIPNAP, disimpan terpisah dari produk.
+  const drugDetail = useQuery({
+    queryKey: ['pharmacy-product-detail', editProduct?.id],
+    queryFn: () => getProductDetail(editProduct!.id),
+    enabled: open && isPharmacy && !!editProduct,
+  })
+  /** null = belum disentuh, tidak dikirim. */
+  const [drugDetailEdit, setDrugDetailEdit] = useState<Pick<ProductDetail, 'strength_form' | 'special_class'> | null>(null)
+  const drugDetailValue = drugDetailEdit ?? { strength_form: drugDetail.data?.strength_form ?? '', special_class: drugDetail.data?.special_class ?? '' }
 
   // ── Tab 1: Info ────────────────────────────────────────────────────────
   const [name, setName] = useState('')
@@ -683,6 +694,17 @@ export default function ProductFormModal({
 
   function finish() { onSuccess(); handleClose() }
 
+  /** Produknya sudah tersimpan saat ini dipanggil; kegagalannya hanya diberitahukan. */
+  async function saveDrugDetail(productId: string) {
+    if (!isPharmacy || !drugDetailEdit) return
+    try {
+      await saveProductDetail(productId, { active_substance: drugDetail.data?.active_substance ?? '', strength_form: drugDetailEdit.strength_form.trim(), special_class: drugDetailEdit.special_class })
+      void qc.invalidateQueries({ queryKey: ['pharmacy-product-detail', productId] })
+    } catch (err) {
+      toast.error(t('apkDetailNotSaved', { reason: getErrorMessage(err) }))
+    }
+  }
+
   // ── Submit ────────────────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -851,6 +873,7 @@ export default function ProductFormModal({
         if (before.join() !== modifierGroupIds.join()) {
           await setProductModifierGroups(editProduct.id, modifierGroupIds)
         }
+        await saveDrugDetail(editProduct.id)
         if (!await saveRecipe(editProduct.id)) return
         toast.success(t('productUpdated'))
       } else {
@@ -904,6 +927,7 @@ export default function ProductFormModal({
         if (createdId && modifierGroupIds.length > 0) {
           await setProductModifierGroups(createdId, modifierGroupIds)
         }
+        if (createdId) await saveDrugDetail(createdId)
         if (createdId && !await saveRecipe(createdId)) return
         toast.success(t('productAdded'))
       }
@@ -1660,6 +1684,30 @@ export default function ProductFormModal({
                   <TextInput value={bpomRegistration} onChange={setBpomRegistration}
                     placeholder={t('pharmBpomHint')} />
                 </div>
+
+                {isPharmacy && drugClass && (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm font-medium mb-1">{t('apkStrengthForm')}</p>
+                      <TextInput value={drugDetailValue.strength_form} onChange={strength_form => setDrugDetailEdit({ ...drugDetailValue, strength_form })}
+                        placeholder={t('apkStrengthFormHint')} />
+                      <p className="mt-1 text-xs text-muted-foreground">{t('apkStrengthFormHelp')}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium mb-1">{t('apkSpecialClass')}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {(['', 'PREKURSOR', 'OOT'] as const).map(code => (
+                          <button key={code || 'none'} type="button" aria-pressed={drugDetailValue.special_class === code}
+                            onClick={() => setDrugDetailEdit({ ...drugDetailValue, special_class: code })}
+                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${drugDetailValue.special_class === code ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted/50'}`}>
+                            {t(code ? `apkSpecial${code}` : 'apkSpecialNone')}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">{t('apkSpecialClassHint')}</p>
+                    </div>
+                  </div>
+                )}
 
                 {/* Satuan turunan: dibeli per box, dijual per strip. */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

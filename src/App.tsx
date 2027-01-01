@@ -104,6 +104,10 @@ const AccountingConnectionPage = lazy(() => import('@/pages/settings/AccountingC
 const FinanceSettingsPage    = lazy(() => import('@/pages/settings/FinanceSettingsPage'))
 const TaxSettingsPage      = lazy(() => import('@/pages/settings/TaxSettingsPage'))
 const PharmacySettingsPage = lazy(() => import('@/pages/settings/PharmacySettingsPage'))
+const OrderLettersPage    = lazy(() => import('@/pages/pharmacy/OrderLettersPage'))
+const PurchaseReturnsPage = lazy(() => import('@/pages/pharmacy/PurchaseReturnsPage'))
+const PrescriptionsPage   = lazy(() => import('@/pages/pharmacy/PrescriptionsPage'))
+const LostSalesPage       = lazy(() => import('@/pages/pharmacy/LostSalesPage'))
 const PharmacyReportPage = lazy(() => import('@/pages/reports/PharmacyReportPage'))
 const PaymentMethodsPage = lazy(() => import('@/pages/settings/PaymentMethodsPage'))
 const LoyaltySettingsPage    = lazy(() => import('@/pages/settings/LoyaltySettingsPage'))
@@ -504,6 +508,10 @@ export default function App() {
         <Route path="gym/signup-settings"       element={<Page element={<GymSignupSettingsPage />} permission={PERMS.MEMBER_MANAGE} />} />
         <Route path="booking/rates"             element={<Page element={<CourtRatesPage />}      permission={PERMS.SETTINGS_EDIT} />} />
         <Route path="inventory/expiry"          element={<Page element={<ExpiryPage />}          permission={PERMS.INVENTORY_VIEW} />} />
+        <Route path="pharmacy/prescriptions"    element={<Page element={<PrescriptionsPage />}   permission={PERMS.POS_CREATE_ORDER} />} />
+        <Route path="pharmacy/order-letters"    element={<Page element={<OrderLettersPage />}    permission={PERMS.INVENTORY_PURCHASE_ORDER} />} />
+        <Route path="pharmacy/returns"          element={<Page element={<PurchaseReturnsPage />} permission={PERMS.INVENTORY_PURCHASE_ORDER} />} />
+        <Route path="pharmacy/lost-sales"       element={<Page element={<LostSalesPage />}       anyOf={[PERMS.INVENTORY_VIEW, PERMS.REPORTS_VIEW]} />} />
         <Route path="reports/pharmacy"          element={<Page element={<PharmacyReportPage />}  permission={PERMS.REPORTS_VIEW} />} />
         <Route path="inventory/transfers"       element={<Page element={<PlanGate require="pro" feature="Transfer Stok"><StockTransferPage /></PlanGate>}  permission={PERMS.INVENTORY_TRANSFER} />} />
         <Route path="inventory/stock-opname"    element={<Page element={<PlanGate require="pro" feature="Stok Opname"><StockOpnamePage /></PlanGate>}   permission={PERMS.INVENTORY_VIEW} />} />

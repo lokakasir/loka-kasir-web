@@ -1,5 +1,6 @@
 import api from '@/lib/axios'
 import type { ApiResponse, PaginatedApiResponse, PurchaseOrder } from '@/types'
+import type { ReceiptBatch } from '@/lib/pharmacyBatches'
 import type { POPaymentPayload } from '@/api/purchasePayables'
 
 /** Satu baris PO: isi raw_material_id ATAU product_id. Jumlah & harga dalam
@@ -13,6 +14,8 @@ export interface POItemPayload {
   use_purchase_unit?: boolean
   quantity_ordered: number
   unit_cost: number
+  /** Pembelian langsung di apotek: lot barang ini, dalam satuan dasar. */
+  batches?: ReceiptBatch[]
 }
 
 export interface CreatePOPayload {
@@ -32,6 +35,8 @@ export interface ReceiveItemPayload {
   item_id: string
   quantity_received: number
   unit_cost: number
+  /** Khusus apotek: lot barang ini, dalam satuan dasar. */
+  batches?: ReceiptBatch[]
 }
 
 export interface ReceivePOPayload {

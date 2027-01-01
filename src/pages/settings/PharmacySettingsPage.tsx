@@ -23,6 +23,11 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
   const qc = useQueryClient()
   const [name, setName] = useState(initial?.pharmacist_name ?? '')
   const [license, setLicense] = useState(initial?.pharmacist_license ?? '')
+  const [sia, setSia] = useState(initial?.pharmacy_license ?? '')
+  const [phone, setPhone] = useState(initial?.pharmacist_phone ?? '')
+  const [city, setCity] = useState(initial?.pharmacy_city ?? '')
+  const [tuslah, setTuslah] = useState(String(initial?.default_tuslah ?? 0))
+  const [embalase, setEmbalase] = useState(String(initial?.default_embalase ?? 0))
   const [warningDays, setWarningDays] = useState(String(initial?.expiry_warning_days ?? 30))
   const [blockExpired, setBlockExpired] = useState(initial?.block_expired_sale ?? true)
 
@@ -31,6 +36,11 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
       savePharmacySettings({
         pharmacist_name: name.trim(),
         pharmacist_license: license.trim(),
+        pharmacy_license: sia.trim(),
+        pharmacist_phone: phone.trim(),
+        pharmacy_city: city.trim(),
+        default_tuslah: parseNumericInput(tuslah),
+        default_embalase: parseNumericInput(embalase),
         expiry_warning_days: parseNumericInput(warningDays),
         block_expired_sale: blockExpired,
       }),
@@ -78,6 +88,53 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
         </div>
 
         <div>
+          <label htmlFor={`${fieldId}-4`} className="block text-sm font-medium text-foreground mb-1">
+            <span className="flex items-center gap-1.5">
+              <ShieldAlert size={14} className="text-muted-foreground" />
+              {t('apkSia')}
+            </span>
+          </label>
+          <input id={`${fieldId}-4`}
+            type="text"
+            value={sia}
+            maxLength={80}
+            onChange={(e) => setSia(e.target.value)}
+            className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p className="text-xs text-muted-foreground mt-1">{t('apkSiaHint')}</p>
+        </div>
+
+        <div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={`${fieldId}-phone`} className="block text-sm font-medium text-foreground mb-1">{t('apkPharmacistPhone')}</label>
+              <input id={`${fieldId}-phone`} type="tel" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)}
+                className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label htmlFor={`${fieldId}-city`} className="block text-sm font-medium text-foreground mb-1">{t('apkPharmacyCity')}</label>
+              <input id={`${fieldId}-city`} type="text" value={city} maxLength={80} onChange={(e) => setCity(e.target.value)}
+                className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">{t('apkLetterIdentityHint')}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {([['5', 'apkTuslah', 'apkTuslahHint', tuslah, setTuslah], ['6', 'apkEmbalase', 'apkEmbalaseHint', embalase, setEmbalase]] as const).map(([id, label, hint, value, set]) => (
+            <div key={id}>
+              <label htmlFor={`${fieldId}-${id}`} className="block text-sm font-medium text-foreground mb-1">{t(label)}</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+                <NumericInput id={`${fieldId}-${id}`} type="number" min={0} step="any" value={value} onChange={(e) => set(e.target.value)}
+                  className="w-full border border-border rounded-lg py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">{t(hint)}</p>
+            </div>
+          ))}
+        </div>
+
+        <div>
           <label htmlFor={`${fieldId}-3`} className="block text-sm font-medium text-foreground mb-1">
             <span className="flex items-center gap-1.5">
               <CalendarX2 size={14} className="text-muted-foreground" />
@@ -106,7 +163,7 @@ function PharmacyForm({ initial }: { initial?: PharmacySettings }) {
 
       <button
         type="button"
-        disabled={saveMut.isPending || !(validNumericInput(warningDays, 1) && Number.isInteger(parseNumericInput(warningDays)) && Number(warningDays) <= 730)}
+        disabled={saveMut.isPending || !validNumericInput(tuslah, 0) || !validNumericInput(embalase, 0) || !(validNumericInput(warningDays, 1) && Number.isInteger(parseNumericInput(warningDays)) && Number(warningDays) <= 730)}
         onClick={() => saveMut.mutate()}
         className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60"
       >

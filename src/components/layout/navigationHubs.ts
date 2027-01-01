@@ -38,6 +38,10 @@ export const NAV_HUBS: NavigationHub[] = [
   { labelKey: 'navStoreHub', sections: [
     { labelKey: 'navStoreHub', paths: ['/outlets', '/master/terminals', '/master/tables'] },
   ] },
+  // Hanya apotek yang melihatnya: setiap itemnya dibatasi `verticals`.
+  { labelKey: 'pharmSection', sections: [
+    { labelKey: 'pharmSection', paths: ['/inventory/expiry', '/pharmacy/prescriptions', '/pharmacy/order-letters', '/pharmacy/returns', '/pharmacy/lost-sales', '/reports/pharmacy'] },
+  ] },
   { labelKey: 'bkCourts', sections: [
     { labelKey: 'bkCourts', paths: ['/booking/calendar', '/booking/courts', '/booking/rates'] },
   ] },

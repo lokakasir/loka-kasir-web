@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { displayedText, normalizeCsvText, normalizeTextData, storedText } from './textCase'
+import { displayedText, medicineText, normalizeCsvText, normalizeTextData, storedText } from './textCase'
 
 describe('kapitalisasi data', () => {
   it('menyimpan huruf kecil dan menampilkan setiap awal kata besar', () => {
     expect(storedText('nASI GORENG SPESIAL')).toBe('nasi goreng spesial')
     expect(displayedText('nASI GORENG SPESIAL')).toBe('Nasi Goreng Spesial')
     expect(displayedText('  ÉCLAIR\nroti-manis')).toBe('  Éclair\nRoti-Manis')
+  })
+  it('apotek: satuan sediaan tetap kecil, usaha lain tidak berubah', () => {
+    const source = { name: 'amoxicillin 500 mg', supplier_name: 'pbf sehat (pt. maju)' }
+    expect(normalizeTextData(source, 'display', medicineText)).toEqual({ name: 'Amoxicillin 500 mg', supplier_name: 'PBF Sehat (PT. Maju)' })
+    expect(normalizeTextData(source, 'display')).toEqual({ name: 'Amoxicillin 500 Mg', supplier_name: 'Pbf Sehat (Pt. Maju)' })
+    expect(medicineText('OBH Combi 100 ml')).toBe('OBH Combi 100 ml')
+    expect(normalizeTextData({ pharmacist_name: ' apt. Siti, S.Farm. ' }, 'storage')).toEqual({ pharmacist_name: 'apt. Siti, S.Farm.' })
   })
   it('mencakup objek bersarang, varian dan supplier tanpa mengubah objek asal', () => {
     const source = { name: 'BERAS MERAH', variants: [{ name: 'KEMASAN KECIL' }], supplier_name: 'TOKO MAKMUR', notes: 'KIRIM BESOK', count: 3, deleted_at: null }
