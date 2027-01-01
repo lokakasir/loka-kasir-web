@@ -49,7 +49,9 @@ import RentalCard, { type RentalDraft } from './RentalCard'
 import { PromoBanners, PromoPopup } from './MenuPromo'
 import DepositPayForm from './DepositPay'
 import DeliveryFields from './DeliveryFields'
-import { addressComplete, loadDelivery, saveDelivery, DELIVERY_ADDRESS_ID, DELIVERY_POINT_ID, type DeliveryErrors, type DeliveryFeeState, type ServiceType } from './delivery'
+import CourierOptions from './CourierOptions'
+import { courierHasOrder, courierNeedsAttention, courierPending, courierStatusKey, trackingUrl } from '@/lib/courier'
+import { addressComplete, courierKey, loadDelivery, saveDelivery, DELIVERY_ADDRESS_ID, DELIVERY_POINT_ID, type DeliveryErrors, type DeliveryFeeState, type ServiceType } from './delivery'
 import { publicErrorText } from './publicErrors'
 import type { GeoPoint } from '@/lib/geoPoint'
 import { formatQuantity, activeMoney } from '@/lib/money'
@@ -103,7 +105,7 @@ const ONLINE_ACTIVE_MS = 24 * 60 * 60 * 1000
  */
 const isFinishedOrder = (o: PublicOrderResult) =>
   o.payment_status === 'canceled' || o.payment_status === 'refunded' ||
-  (o.payment_status === 'paid' && o.fulfillment_status === 'served')
+  (o.payment_status === 'paid' && (o.delivery?.courier ? !courierPending(o.delivery) : o.fulfillment_status === 'served'))
 
 // Harga dari ekstra: produknya Rp0, totalnya dari pilihan ekstra.
 
@@ -147,6 +149,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
   const [serviceType, setServiceType] = useState<ServiceType>('pickup')
   const [deliveryAddress, setDeliveryAddress] = useState(() => loadDelivery().address)
   const [deliveryPoint, setDeliveryPoint] = useState<GeoPoint | null>(() => loadDelivery().point)
+  const [courierChoice, setCourierChoice] = useState('')
   // Galat baru ditampilkan setelah isian ditinggalkan atau pesanan dikirim.
   const [addressTouched, setAddressTouched] = useState(false)
   const [pointTouched, setPointTouched] = useState(false)
@@ -204,7 +207,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
     ? 'dine_in'
     : serviceType === 'delivery' && !deliveryInfo ? 'pickup' : serviceType
   const delivering = effectiveService === 'delivery'
-  const feeByDistance = deliveryInfo?.fee_mode === 'distance'
+  const feeByDistance = !!deliveryInfo && deliveryInfo.fee_mode !== 'flat'
   const quoteQuery = useQuery({
     queryKey: ['delivery-quote', token, deliveryPoint?.lat, deliveryPoint?.lng],
     queryFn: async () => (await quoteDelivery(token, deliveryPoint!)).data.data,
@@ -212,8 +215,10 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
     retry: false,
   })
   const quote = feeByDistance && deliveryPoint && !quoteQuery.isError ? quoteQuery.data : undefined
+  const courierOptions = delivering ? quote?.options ?? [] : []
+  const courier = courierOptions.find((o) => courierKey(o) === courierChoice) ?? courierOptions[0]
   const deliveryFee: DeliveryFeeState | null = !delivering ? null : {
-    fee: feeByDistance ? quote?.fee ?? null : deliveryInfo!.fee,
+    fee: feeByDistance ? courier?.price ?? quote?.fee ?? null : deliveryInfo!.fee,
     distanceKm: quote?.distance_km ?? null,
     loading: feeByDistance && !!deliveryPoint && quoteQuery.isFetching,
     failed: feeByDistance && !!deliveryPoint && quoteQuery.isError,
@@ -294,7 +299,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
             customer_phone: customerPhone.trim(),
             service_type: effectiveService,
             pay_at_counter: payAtCounter,
-            ...(delivering ? { delivery: { address: deliveryAddress.trim(), ...(deliveryPoint ?? {}), fee: deliveryFee?.fee ?? 0 } } : {}),
+            ...(delivering ? { delivery: { address: deliveryAddress.trim(), ...(deliveryPoint ?? {}), fee: deliveryFee?.fee ?? 0, ...(courier ? { courier: courier.courier, service: courier.service } : {}) } } : {}),
             ...(effectiveService === 'dine_in' && effectiveDineInPay === 'deposit'
               ? { pay_with: 'deposit' as const, balance_code: balanceCode } : {}),
             notes: notes.trim() || null,
@@ -865,7 +870,7 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
           charges={delivering ? menu.delivery_charges : pickup && effectiveService === 'pickup' ? menu.takeaway_charges : menu.charges}
           deliveryInfo={deliveryInfo}
           deliveryFee={deliveryFee}
-          deliveryFields={delivering && (
+          deliveryFields={delivering && (<>
             <DeliveryFields
               address={deliveryAddress}
               point={deliveryPoint}
@@ -877,7 +882,8 @@ export default function PublicMenuPage({ mode = 'table' }: { mode?: MenuMode }) 
               onAddressBlur={() => { if (deliveryAddress.trim()) setAddressTouched(true) }}
               onPoint={setDeliveryPoint}
             />
-          )}
+            {courier && <CourierOptions options={courierOptions} selected={courier} disabled={orderMut.isPending} onSelect={setCourierChoice} />}
+          </>)}
           serviceType={effectiveService}
           onServiceType={setServiceType}
           counterOffered={pickup && !!menu.pay_at_counter}
@@ -1290,7 +1296,7 @@ function CartSheet({
       : prepayDineIn ? t('menuQrisOrderNote') : t('menuPayAtCounter')
   const inputCls = cartInputCls
   const feeKnown = deliveryFee?.fee != null
-  const deliveryNote = !deliveryInfo ? '' : deliveryInfo.fee_mode === 'distance'
+  const deliveryNote = !deliveryInfo ? '' : deliveryInfo.fee_mode === 'courier' ? t('crrFeeNote') : deliveryInfo.fee_mode === 'distance'
     ? t('dlvFeeFrom', { fee: formatCurrency(deliveryInfo.fee) })
     : deliveryInfo.fee > 0 ? t('dlvFeeFlat', { fee: formatCurrency(deliveryInfo.fee) }) : t('dlvFeeFree')
 
@@ -1629,6 +1635,7 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
         // Lunas belum berarti selesai: pembeli masih mengikuti pesanannya
         // (diterima → disiapkan → siap → diantar). Berhenti saat sudah diantar.
         const pickupOrder = o.order_type?.code === 'TKA'
+        if (courierPending(o.delivery) && (o.delivery?.courier || o.fulfillment_status !== 'served')) return 15_000
         const done = o.fulfillment_status === 'served' || (pickupOrder && o.fulfillment_status === 'ready')
         if (done) return false
         // Tanpa dapur tidak ada lagi yang memajukan status setelah diterima.
@@ -1655,10 +1662,12 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
   const isPickupOrder = placedPickup || order?.order_type?.code === 'TKA'
   // Wajib dibayar sebelum sampai ke kasir: bawa pulang, atau makan di tempat
   // saat outlet menyalakan "bayar di depan" (QR meja maupun pesan online).
+  const courierRow = order?.delivery?.courier
   const isDelivery = placedDelivery || order?.order_type?.code === 'DLV'
   const mustPayFirst = isPickupOrder || isDelivery || (order ? !!order.requires_prepayment : placedPrepay)
-  const ready = order?.fulfillment_status === 'ready' || order?.fulfillment_status === 'served'
-  const served = order?.fulfillment_status === 'served'
+  // Dapur bisa lupa menandai; kurir yang sudah membawa pesanan lebih pasti.
+  const served = order?.fulfillment_status === 'served' || courierHasOrder(courierRow)
+  const ready = order?.fulfillment_status === 'ready' || served
   // Langkah "Siap"/"Diantar" hanya digerakkan dapur (KDS). Tanpa dapur
   // langkahnya disembunyikan — kecuali kasir sempat memajukannya manual.
   const hasKitchen = !!menu?.has_kitchen
@@ -1783,8 +1792,21 @@ function OrderPlaced({ menu, orderId, pickup, placedPickup = false, placedDelive
           <div className="min-w-0">
             <p className="text-xs text-gray-500">{t('dlvTo')}</p>
             <p className="text-sm font-medium text-gray-900 break-words">{order.delivery.address}</p>
-            {order.delivery.fee > 0 && <p className="text-xs text-gray-500 mt-0.5">{t('dlvFeeFlat', { fee: formatCurrency(order.delivery.fee) })}</p>}
+            {order.delivery.fee > 0 && <p className="text-xs text-gray-500 mt-0.5">{t('dlvFeeFlat', { fee: formatCurrency(order.delivery.fee) })}{!courierRow && order.delivery.courier_name && ` · ${order.delivery.courier_name}`}</p>}
           </div>
+        </div>
+      )}
+
+      {courierRow && (
+        <div className="bg-white rounded-2xl ring-1 ring-gray-200/70 py-3 px-4 text-left" data-testid="courier-tracking">
+          <p className="text-xs text-gray-500">{courierRow.name}</p>
+          <p role="status" className={`text-sm font-semibold ${courierNeedsAttention(courierRow.status) ? 'text-amber-800' : 'text-gray-900'}`}>{t(courierStatusKey(courierRow.status))}</p>
+          {courierRow.driver_name && !courierNeedsAttention(courierRow.status) && (
+            <p className="text-sm text-gray-700 mt-0.5 break-words">{[courierRow.driver_name, courierRow.driver_plate].filter(Boolean).join(' · ')}</p>
+          )}
+          {trackingUrl(courierRow) && !courierNeedsAttention(courierRow.status) && (
+            <a href={trackingUrl(courierRow)} target="_blank" rel="noreferrer" className="min-h-11 inline-flex items-center text-sm font-semibold text-blue-700 active:opacity-70">{t('crrTrack')}</a>
+          )}
         </div>
       )}
 
