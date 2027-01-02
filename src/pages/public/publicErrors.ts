@@ -29,7 +29,6 @@ const CODE_TEXT: Record<string, MessageKey> = {
   DELIVERY_TOO_FAR: 'errDeliveryTooFar',
   DELIVERY_FEE_CHANGED: 'errDeliveryFeeChanged',
   DELIVERY_NOTE_TOO_LONG: 'errDeliveryNoteLong',
-  DELIVERY_COURIER_UNAVAILABLE: 'errDeliveryCourier',
   ONLINE_BOOKING_CLOSED: 'errOnlineBookingClosed',
   TIME_PASSED: 'errTimePassed',
   DURATION_LOCKED: 'errDurationLocked',

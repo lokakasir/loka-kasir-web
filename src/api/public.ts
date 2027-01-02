@@ -1,5 +1,5 @@
 import { publicApi } from '@/lib/axios'
-import type { ApiResponse, Product, CourierTracking } from '@/types'
+import type { ApiResponse, Product } from '@/types'
 
 // ─── QR Scan-to-Order (public, no auth) ──────────────────────────────────────
 
@@ -52,26 +52,15 @@ export interface PublicMenu {
 }
 
 export interface PublicDeliveryInfo {
-  /** "flat" = ongkir sama ke mana pun, "distance" = dihitung dari titik pembeli, "courier" = tarif kurir. */
-  fee_mode: 'flat' | 'distance' | 'courier'
+  /** "flat" = ongkir sama ke mana pun, "distance" = dihitung dari titik pembeli. */
+  fee_mode: 'flat' | 'distance'
   /** Ongkir tetap, atau ongkir terendah pada mode jarak. */
   fee: number
   /** Jarak antar terjauh; kosong = tanpa batas. */
   max_km?: number
 }
 
-export interface CourierOption {
-  courier: string
-  service: string
-  name: string
-  price: number
-  /** Perkiraan lama antar dalam jam, mis. "1 - 3". */
-  duration?: string
-}
-
 export interface DeliveryQuote {
-  /** Terisi pada mode kurir, termurah lebih dulu. */
-  options?: CourierOption[]
   fee: number
   distance_km?: number
 }
@@ -226,7 +215,7 @@ export interface PublicOrderResult {
   payment_claimed_at?: string | null
   /** Wajib dibayar QRIS sebelum sampai ke kasir. */
   requires_prepayment?: boolean
-  delivery?: { address: string; distance_km?: number; fee: number; courier_name?: string; courier?: CourierTracking | null } | null
+  delivery?: { address: string; distance_km?: number; fee: number } | null
 }
 
 /** Tagihan QRIS pesanan bawa pulang. */
@@ -263,7 +252,7 @@ export interface PickupOrderPayload {
   customer_phone: string
   service_type: 'pickup' | 'dine_in' | 'delivery'
   /** Tujuan pesanan antar. fee = ongkir yang dilihat pembeli. */
-  delivery?: { address: string; lat?: number; lng?: number; fee: number; courier?: string; service?: string }
+  delivery?: { address: string; lat?: number; lng?: number; fee: number }
   /** Makan di tempat, dibayar di kasir (bila outlet mengizinkan). */
   pay_at_counter?: boolean
   pay_with?: 'deposit'

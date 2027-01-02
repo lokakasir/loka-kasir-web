@@ -771,7 +771,7 @@ export interface Transaction {
   status: string
   order_status: string | null
   /** Tujuan pesanan online yang diantar. */
-  delivery?: { address: string; lat?: number; lng?: number; distance_km?: number; fee: number; courier_name?: string; courier?: CourierTracking | null } | null
+  delivery?: { address: string; lat?: number; lng?: number; distance_km?: number; fee: number } | null
   rating: number | null
   notes: string | null
   amount_received: number | null
@@ -1134,7 +1134,7 @@ export interface OutletConfig {
   online_pay_at_counter_max?: number
   /** Link pesan online menawarkan "Diantar" dengan ongkir dari toko. */
   online_delivery_enabled?: boolean
-  online_delivery_fee_mode?: 'flat' | 'distance' | 'courier'
+  online_delivery_fee_mode?: 'flat' | 'distance'
   online_delivery_fee?: number
   online_delivery_base_km?: number
   online_delivery_per_km?: number
@@ -1534,14 +1534,4 @@ export interface CustomerLoyalty {
   customer_name: string
   points_balance: number
   config: LoyaltyConfig | null
-}
-
-/** Perjalanan kurir pesanan antar, dari Biteship. */
-export interface CourierTracking {
-  name: string
-  status: string
-  driver_name?: string
-  driver_phone?: string
-  driver_plate?: string
-  tracking_url?: string
 }

@@ -41,7 +41,7 @@ type FormState = {
   online_pay_at_counter: boolean
   online_pay_at_counter_max: number
   online_delivery_enabled: boolean
-  online_delivery_fee_mode: 'flat' | 'distance' | 'courier'
+  online_delivery_fee_mode: 'flat' | 'distance'
   online_delivery_fee: number
   online_delivery_base_km: number
   online_delivery_per_km: number
@@ -134,7 +134,7 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
   // Titik outlet disimpan bersama data absensi; di sini hanya dipakai sebagai
   // pangkal hitungan ongkir. null = belum disentuh, pakai yang tersimpan.
   const [pointDraft, setPointDraft] = useState<string | null>(null)
-  const needsPoint = open && form.online_order_enabled && form.online_delivery_enabled && form.online_delivery_fee_mode !== 'flat'
+  const needsPoint = open && form.online_order_enabled && form.online_delivery_enabled && form.online_delivery_fee_mode === 'distance'
   const { data: pointSettings } = useQuery({ queryKey: ['attendance-settings'], queryFn: getAttendanceSettings, enabled: needsPoint && isEdit })
   const savedOutlet = pointSettings?.outlets.find((o) => o.id === outlet?.id)
   const savedPoint = savedOutlet?.lat != null && savedOutlet.lng != null ? formatPoint({ lat: savedOutlet.lat, lng: savedOutlet.lng }) : ''
@@ -567,7 +567,6 @@ export default function OutletFormModal({ outlet, businessId, open, onClose, onS
                     value={form}
                     onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                     qrisReady={qrisReady}
-                    contactReady={form.address.trim() !== '' && form.phone.trim() !== ''}
                     pointText={pointText}
                     onPointText={setPointDraft}
                   />

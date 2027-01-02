@@ -1,4 +1,3 @@
-import type { CourierOption } from '@/api/public'
 import type { GeoPoint } from '@/lib/geoPoint'
 
 export type ServiceType = 'pickup' | 'dine_in' | 'delivery'
@@ -24,8 +23,6 @@ export interface DeliveryFeeState {
   /** Titiknya ada, tetapi ongkirnya tidak bisa diberikan. */
   failed: boolean
 }
-
-export const courierKey = (o: Pick<CourierOption, 'courier' | 'service'>) => `${o.courier}/${o.service}`
 
 export interface SavedDelivery {
   address: string

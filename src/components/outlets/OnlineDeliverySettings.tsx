@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import CourierAccountPanel from './CourierAccountPanel'
 import NumericInput from '@/components/ui/NumericInput'
 import * as Loka from '@/components/icons/loka'
 import { t } from '@/lib/i18n'
@@ -9,7 +8,7 @@ import { distanceFee } from '@/lib/deliveryFee'
 import { formatPoint, locateDevice, parsePoint, type LocateFailure } from '@/lib/geoPoint'
 
 export interface OnlineDeliveryValue {
-  online_delivery_fee_mode: 'flat' | 'distance' | 'courier'
+  online_delivery_fee_mode: 'flat' | 'distance'
   online_delivery_fee: number
   online_delivery_base_km: number
   online_delivery_per_km: number
@@ -19,20 +18,17 @@ export interface OnlineDeliveryValue {
 const inputCls = 'w-full px-3 py-2 text-sm border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500'
 
 /** Ongkir pesan antar satu outlet: tarif tetap, atau tarif awal + per km. */
-export default function OnlineDeliverySettings({ value, onChange, qrisReady, contactReady, pointText, onPointText }: {
+export default function OnlineDeliverySettings({ value, onChange, qrisReady, pointText, onPointText }: {
   value: OnlineDeliveryValue
   onChange: (patch: Partial<OnlineDeliveryValue>) => void
   qrisReady: boolean
-  /** Alamat dan nomor telepon outlet terisi; kurir butuh keduanya untuk menjemput. */
-  contactReady: boolean
   pointText: string
   onPointText: (v: string) => void
 }) {
   const id = useId()
   const [locating, setLocating] = useState(false)
   const [failure, setFailure] = useState<LocateFailure | null>(null)
-  const byCourier = value.online_delivery_fee_mode === 'courier'
-  const byDistance = value.online_delivery_fee_mode !== 'flat'
+  const byDistance = value.online_delivery_fee_mode === 'distance'
   const exampleKm = value.online_delivery_base_km + 3
   const pointOk = parsePoint(pointText) !== null
 
@@ -72,7 +68,6 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, con
         {([
           { mode: 'flat', label: t('dlvSetFlat'), desc: t('dlvSetFlatHint') },
           { mode: 'distance', label: t('dlvSetDistance'), desc: t('dlvSetDistanceHint') },
-          { mode: 'courier', label: t('crrSetMode'), desc: t('crrSetModeHint') },
         ] as const).map((o) => (
           <label key={o.mode} className="flex items-start gap-2.5 cursor-pointer">
             <input
@@ -92,17 +87,8 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, con
 
       {!byDistance && numberField('online_delivery_fee', t('dlvSetFee'), '10000', 10_000_000, t('dlvSetFeeHint'))}
 
-      {byCourier && !contactReady && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{t('crrNeedsContact')}</p>}
-      {byCourier && <CourierAccountPanel inputCls={inputCls} />}
-
       {byDistance && (
         <>
-          {byCourier && (
-            <div>
-              <p className="text-xs font-semibold text-foreground">{t('crrFallback')}</p>
-              <p className="text-xs text-muted-foreground">{t('crrFallbackHint')}</p>
-            </div>
-          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {numberField('online_delivery_fee', t('dlvSetBaseFee'), '8000', 10_000_000)}
             {numberField('online_delivery_base_km', t('dlvSetBaseKm'), '2', 1000)}
@@ -110,7 +96,7 @@ export default function OnlineDeliverySettings({ value, onChange, qrisReady, con
             {numberField('online_delivery_max_km', t('dlvSetMaxKm'), '10', 1000, t('dlvSetMaxKmHint'))}
           </div>
           <p className="text-xs text-foreground">
-            {byCourier && !value.online_delivery_fee ? t('crrFallbackOff') : t('dlvSetExample', {
+            {t('dlvSetExample', {
               km: formatQuantity(exampleKm),
               fee: formatCurrency(distanceFee({ fee: value.online_delivery_fee, baseKm: value.online_delivery_base_km, perKm: value.online_delivery_per_km }, exampleKm)),
             })}
